@@ -306,6 +306,7 @@ picsw-rust/
 | v2.0.2 | 2026-11-19 | [verchanglog/v2.0.2.md](verchanglog/v2.0.2.md) |
 | v2.0.3 | 2026-12-15 | [verchanglog/v2.0.3.md](verchanglog/v2.0.3.md) |
 | v2.0.4 | 2026-12-16 | [verchanglog/v2.0.4.md](verchanglog/v2.0.4.md) |
+| v2.0.5 | 2026-12-16 | [verchanglog/v2.0.5.md](verchanglog/v2.0.5.md) |
 
 Build artifacts and release notes for each version are available on the [GitHub Releases](https://github.com/zyx3721/picsw-rust/releases) page.
 
