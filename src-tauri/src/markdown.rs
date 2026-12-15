@@ -9,7 +9,7 @@ static IMAGE_PATTERN: Lazy<Regex> = Lazy::new(|| {
         .expect("invalid image pattern")
 });
 
-// 保留各语言字母与数字，仅替换空白、控制字符和路径危险字符
+// 对象名先移除空白，再保留各语言字母与数字，替换其他危险字符
 static SAFE_FILENAME_CHARS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[^\p{L}\p{N}._-]+").unwrap());
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -202,7 +202,8 @@ fn capture_url(caps: &Captures) -> Option<String> {
 }
 
 pub fn sanitize_safe_filename(value: &str) -> String {
-    SAFE_FILENAME_CHARS.replace_all(value, "-").to_string()
+    let compact: String = value.chars().filter(|c| !c.is_whitespace()).collect();
+    SAFE_FILENAME_CHARS.replace_all(&compact, "-").to_string()
 }
 
 #[cfg(test)]
