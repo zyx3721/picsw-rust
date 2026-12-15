@@ -220,9 +220,18 @@ fn trim_bom(data: &[u8]) -> &[u8] {
     data.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(data)
 }
 
-pub async fn upload(picbed_type: &str, cfg: &serde_json::Map<String, Value>, image: &mut ImageFile) -> Result<UploadResult, String> {
+pub async fn upload(
+    picbed_type: &str,
+    cfg: &serde_json::Map<String, Value>,
+    image: &mut ImageFile,
+    document_name: &str,
+) -> Result<UploadResult, String> {
     if picbed_type != "easyimage" {
-        image.filename = format_filename(cfg.get("filename_format").and_then(|v| v.as_str()).unwrap_or(""), image);
+        image.filename = format_filename(
+            cfg.get("filename_format").and_then(|v| v.as_str()).unwrap_or(""),
+            image,
+            document_name,
+        );
     }
     match picbed_type {
         "github" => github::upload_github(cfg, image).await,
@@ -248,7 +257,7 @@ pub async fn test_config(picbed_type: &str, cfg: &serde_json::Map<String, Value>
         content_type: "image/png".to_string(),
         data: TEST_IMAGE.to_vec(),
     };
-    upload(picbed_type, cfg, &mut image).await.map(|_| ())
+    upload(picbed_type, cfg, &mut image, "").await.map(|_| ())
 }
 
 pub fn cfg_str<'a>(cfg: &'a serde_json::Map<String, Value>, key: &str) -> &'a str {
@@ -259,7 +268,7 @@ pub fn trim_cfg(cfg: &serde_json::Map<String, Value>, key: &str) -> String {
     cfg_str(cfg, key).trim().to_string()
 }
 
-pub fn format_filename(format: &str, image: &ImageFile) -> String {
+pub fn format_filename(format: &str, image: &ImageFile, document_name: &str) -> String {
     let mut format = format.trim().to_string();
     if format.is_empty() {
         format = DEFAULT_FILENAME_FORMAT.to_string();
@@ -271,6 +280,7 @@ pub fn format_filename(format: &str, image: &ImageFile) -> String {
     if origin.is_empty() || origin == "." || origin == "/" {
         origin = "image".to_string();
     }
+    let document = doc_name_for_upload(document_name);
     let mut hasher = Sha1::new();
     hasher.update(&image.data);
     let hash_value = hex::encode(hasher.finalize());
@@ -289,6 +299,7 @@ pub fn format_filename(format: &str, image: &ImageFile) -> String {
         ("{d}", now.format("%d").to_string()),
         ("{hash}", hash_value),
         ("{origin}", origin.clone()),
+        ("{doc}", document),
         ("{random}", random_string(8)),
         ("{ext}", ext),
         ("{name}", origin),
@@ -303,6 +314,34 @@ pub fn format_filename(format: &str, image: &ImageFile) -> String {
         return image.filename.clone();
     }
     filename
+}
+
+/// 判断命名格式是否使用文档名变量，用于按文档隔离上传缓存
+pub fn format_uses_doc(format: &str) -> bool {
+    let format = format.trim();
+    let effective = if format.is_empty() { DEFAULT_FILENAME_FORMAT } else { format };
+    effective.contains("{doc}")
+}
+
+/// 判断图床配置的命名格式是否使用文档名变量
+pub fn config_uses_doc(picbed_type: &str, cfg: &serde_json::Map<String, Value>) -> bool {
+    picbed_type != "easyimage"
+        && format_uses_doc(cfg.get("filename_format").and_then(|v| v.as_str()).unwrap_or(""))
+}
+
+/// 提取 Markdown 文档名主体，保留中文等 Unicode 字符并清洗危险字符
+pub fn doc_name_for_upload(value: &str) -> String {
+    let normalized = value.trim().replace('\\', "/");
+    let base = basename(&normalized);
+    let ext = file_extension(&base);
+    let stem = if ext.is_empty() { base.as_str() } else { base.trim_end_matches(&ext) };
+    let cleaned = crate::markdown::sanitize_safe_filename(stem.trim());
+    let cleaned = cleaned.trim_matches(|c| c == '.' || c == '-');
+    if cleaned.is_empty() {
+        "untitled".to_string()
+    } else {
+        cleaned.to_string()
+    }
 }
 
 fn random_string(length: usize) -> String {

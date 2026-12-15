@@ -9,7 +9,8 @@ static IMAGE_PATTERN: Lazy<Regex> = Lazy::new(|| {
         .expect("invalid image pattern")
 });
 
-static SAFE_FILENAME_CHARS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[^a-zA-Z0-9._-]+").unwrap());
+// 保留各语言字母与数字，仅替换空白、控制字符和路径危险字符
+static SAFE_FILENAME_CHARS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[^\p{L}\p{N}._-]+").unwrap());
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct MarkdownImage {

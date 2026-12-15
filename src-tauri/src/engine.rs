@@ -216,7 +216,7 @@ pub async fn convert_one(
                 }
             }
         }
-        match upload_cached(upload_cache, target.id, &image_url, &target.picbed_type, &target_config).await {
+        match upload_cached(upload_cache, target.id, &image_url, &target.picbed_type, &target_config, &req.filename).await {
             Ok(url) => {
                 resolved.insert(image_url.clone(), PendingImage::Use { url: url.clone() });
                 details.push(success_detail(&image_url, &url));
@@ -326,6 +326,8 @@ pub async fn convert_local_one(
     let mut details: Vec<ConversionRecordDetail> = Vec::new();
     let mut failed_images = 0usize;
     let skipped_images = 0usize;
+    let doc_scope = uploader::config_uses_doc(&target.picbed_type, target_config)
+        .then(|| uploader::doc_name_for_upload(&document.filename));
     for image_url in unique_urls {
         if state.is_task_cancelled(task_id) {
             return Err(TASK_CANCELLED.to_string());
@@ -346,10 +348,11 @@ pub async fn convert_local_one(
             details.push(failed_detail(&image_url, &message));
             continue;
         };
+        let cache_key = scoped_upload_cache_key(doc_scope.as_deref(), &file_key);
         let cached = upload_cache
             .lock()
             .ok()
-            .and_then(|cache| cache.get(&file_key).cloned());
+            .and_then(|cache| cache.get(&cache_key).cloned());
         if let Some(cached) = cached {
             resolved.insert(image_url.clone(), PendingImage::Use { url: cached.clone() });
             details.push(success_detail(&image_url, &cached));
@@ -365,24 +368,24 @@ pub async fn convert_local_one(
                 continue;
             }
         };
-        let content_key = content_cache_key(&image_file.data);
+        let content_key = scoped_upload_cache_key(doc_scope.as_deref(), &content_cache_key(&image_file.data));
         let content_cached = upload_cache
             .lock()
             .ok()
             .and_then(|cache| cache.get(&content_key).cloned());
         if let Some(cached) = content_cached {
             if let Ok(mut cache) = upload_cache.lock() {
-                cache.insert(file_key.clone(), cached.clone());
+                cache.insert(cache_key.clone(), cached.clone());
             }
             resolved.insert(image_url.clone(), PendingImage::Use { url: cached.clone() });
             details.push(success_detail(&image_url, &cached));
             advance_document_progress(state, document_id);
             continue;
         }
-        match uploader::upload(&target.picbed_type, target_config, &mut image_file.clone()).await {
+        match uploader::upload(&target.picbed_type, target_config, &mut image_file.clone(), &document.filename).await {
             Ok(result) => {
                 if let Ok(mut cache) = upload_cache.lock() {
-                    cache.insert(file_key.clone(), result.url.clone());
+                    cache.insert(cache_key, result.url.clone());
                     cache.insert(content_key, result.url.clone());
                 }
                 resolved.insert(image_url.clone(), PendingImage::Use { url: result.url.clone() });
@@ -465,9 +468,10 @@ async fn download_and_upload(
     image_url: &str,
     picbed_type: &str,
     cfg: &serde_json::Map<String, serde_json::Value>,
+    document_name: &str,
 ) -> Result<String, String> {
     let image = uploader::download_image(image_url).await?;
-    uploader::upload(picbed_type, cfg, &mut image.clone())
+    uploader::upload(picbed_type, cfg, &mut image.clone(), document_name)
         .await
         .map(|result| result.url)
 }
@@ -478,14 +482,19 @@ async fn upload_cached(
     image_url: &str,
     picbed_type: &str,
     cfg: &serde_json::Map<String, serde_json::Value>,
+    document_name: &str,
 ) -> Result<String, String> {
-    let key = format!("{}|{}", config_id, image_url);
+    let key = if uploader::config_uses_doc(picbed_type, cfg) {
+        format!("{}|{}|{}", config_id, uploader::doc_name_for_upload(document_name), image_url)
+    } else {
+        format!("{}|{}", config_id, image_url)
+    };
     let cell = match cache.lock() {
         Ok(mut entries) => entries.entry(key).or_insert_with(|| Arc::new(tokio::sync::OnceCell::new())).clone(),
         Err(_) => Arc::new(tokio::sync::OnceCell::new()),
     };
     let url = cell
-        .get_or_try_init(|| async { download_and_upload(image_url, picbed_type, cfg).await })
+        .get_or_try_init(|| async { download_and_upload(image_url, picbed_type, cfg, document_name).await })
         .await?;
     Ok(url.clone())
 }
@@ -523,6 +532,13 @@ fn skipped_detail(original_url: &str) -> ConversionRecordDetail {
         status: "skipped".to_string(),
         error: None,
         created_at: String::new(),
+    }
+}
+
+fn scoped_upload_cache_key(doc_scope: Option<&str>, key: &str) -> String {
+    match doc_scope {
+        Some(scope) => format!("{}|{}", scope, key),
+        None => key.to_string(),
     }
 }
 
