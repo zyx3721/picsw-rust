@@ -5,6 +5,7 @@ mod secret_store;
 mod engine;
 mod markdown;
 mod models;
+mod paths;
 mod picbed_match;
 mod task_queue;
 mod types_def;
@@ -45,6 +46,27 @@ impl AppState {
     }
 }
 
+/// 按配置创建 main 窗口；Windows 把 WebView2 用户数据目录放到程序同目录的 webview
+fn create_main_window(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+        .ok_or_else(|| std::io::Error::other("缺少 main 窗口配置"))?;
+    let builder = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+    #[cfg(target_os = "windows")]
+    let builder = {
+        let dir = paths::webview_dir().map_err(std::io::Error::other)?;
+        std::fs::create_dir_all(&dir).map_err(std::io::Error::other)?;
+        builder.data_directory(dir)
+    };
+    builder.build()?;
+    Ok(())
+}
+
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -73,10 +95,9 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
         .setup(|app| {
             commands::update::cleanup_update_temp();
-            let data_dir = app
-                .path()
-                .app_data_dir()
-                .map_err(|error| format!("failed to resolve app data dir: {error}"))?;
+            #[cfg(target_os = "windows")]
+            paths::migrate_legacy_layout(app.handle());
+            let data_dir = paths::data_dir(app.handle())?;
             let conn = db::init_db(&data_dir).map_err(|error| format!("failed to initialize database: {error}"))?;
             let (sender, receiver) = mpsc::channel::<i64>(100);
             app.manage(AppState {
@@ -85,6 +106,7 @@ pub fn run() {
                 cancellations: Mutex::new(HashSet::new()),
             });
             task_queue::start_workers(app.handle().clone(), receiver);
+            create_main_window(app.handle())?;
 
             let show_item = MenuItem::with_id(app, "show", "显示窗口 / Show Window", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出应用 / Quit", true, None::<&str>)?;

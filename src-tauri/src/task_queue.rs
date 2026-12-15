@@ -2,7 +2,7 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use tokio::sync::mpsc;
 
 use crate::commands::download::write_atomically;
@@ -89,7 +89,7 @@ fn count_documents(conn: &rusqlite::Connection, task_id: i64, status: &str) -> i
 }
 
 fn cleanup_stale_local_task_dirs(app: &AppHandle) {
-    let base = match app.path().app_data_dir() {
+    let base = match crate::paths::data_dir(app) {
         Ok(dir) => dir.join("local-tasks"),
         Err(_) => return,
     };
@@ -1042,9 +1042,7 @@ fn load_task(conn: &rusqlite::Connection, task_id: i64) -> Option<LoadedTask> {
 }
 
 pub fn local_task_dir(app: &AppHandle, task_id: i64) -> std::path::PathBuf {
-    let base = app
-        .path()
-        .app_data_dir()
+    let base = crate::paths::data_dir(app)
         .unwrap_or_else(|_| std::env::temp_dir().join("picsw-rust"));
     base.join("local-tasks").join(task_id.to_string())
 }

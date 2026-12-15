@@ -90,7 +90,7 @@ PicBed Switcher Desktop 把这套批量转换能力装进桌面应用：Rust + T
 │  任务队列（tokio mpsc + SQLite 持久化）   │
 └────────────────┬───────────────────────┘
                  ▼
-        SQLite（应用数据目录 picbed.db）
+        SQLite（程序目录 data/picbed.db）
 ```
 
 - **谁负责什么** — Vue 工作区负责选文档、选图床、展示任务进度与转换结果；文档解析、地址识别、图片上传与替换、任务调度全部由 Rust 核心执行。
@@ -199,13 +199,13 @@ npm run tauri build
         +
 前后端 Tauri IPC 通信，不监听任何 TCP 端口
         +
-全部数据保存在本机应用数据目录，可随取随备份
+全部数据保存在程序同目录的 data 目录，可随取随备份
 ```
 
-- **数据全在本地** — 配置、任务与历史记录保存在应用数据目录（Windows 为 `%APPDATA%\com.picsw.desktop\picbed.db`），不上传任何业务数据。
+- **数据全在本地** — 配置、任务与历史记录保存在程序同目录的 `data` 目录（Windows 为 `程序目录\data\picbed.db`，便携版与安装版一致），不上传任何业务数据；从旧版本升级时，`%APPDATA%\com.picsw.desktop` 中的既有数据会在首次启动自动迁移到 `data` 目录并清理旧目录。
 - **密钥加密存储** — 图床 Token / SecretKey 加密后落库，界面回显时敏感字段脱敏。
 - **云同步零知识** — 云同步仅覆盖图床配置，以同步密码派生密钥（AES-256-GCM）加密后存入 GitHub 私有 Gist，云端只存密文；同步密码记住到本机密钥库（钥匙串优先，无钥匙串环境回退机器绑定加密文件），可在同步面板一键锁定清除；GitHub 访问令牌同样存系统钥匙串（无钥匙串环境回退机器绑定加密文件）。连接支持设备码授权（配置见 [GitHub OAuth App 与 Device Flow 配置指南](docs/github-oauth-device-flow.md)；OAuth App 需保持 Token expiration 关闭，否则访问令牌 8 小时即过期）或个人访问令牌。
-- **定期备份** — 关闭应用后备份应用数据目录中的 `picbed.db`（及其 `-wal`、`-shm` 文件）即可。
+- **定期备份** — 关闭应用后备份程序同目录 `data` 文件夹中的 `picbed.db`（及其 `-wal`、`-shm` 文件）即可。
 
 ## 常见问题
 
@@ -215,7 +215,7 @@ npm run tauri build
 
 **如何备份数据？**
 
-关闭应用后，备份应用数据目录中的 `picbed.db`（及其 `-wal`、`-shm` 文件）；换机迁移时把备份文件放回新机器的同一目录即可。
+关闭应用后，备份程序同目录 `data` 文件夹中的 `picbed.db`（及其 `-wal`、`-shm` 文件）；换机迁移时把备份文件放回新机器的同一相对位置即可。
 
 **本地上传支持哪些图片引用？**
 
@@ -250,6 +250,7 @@ picsw-rust/
 │   │   ├── markdown.rs       图片提取 / 图床识别 / 地址替换
 │   │   ├── crypto.rs         AES-256-GCM 配置加解密
 │   │   ├── db.rs             SQLite 连接与建表
+│   │   ├── paths.rs          运行目录解析（Windows 便携 data/webview 与旧目录迁移）
 │   │   ├── models.rs         数据模型
 │   │   ├── types_def.rs      图床类型元数据
 │   ├── icons/                应用图标与安装器图像（源图 app-icon.png）

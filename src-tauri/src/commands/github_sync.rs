@@ -1,13 +1,12 @@
 //! GitHub Device Flow（RFC 8628）认证桥
 //!
 //! `github.com/login/*` 在 WebView 内 fetch 存在 CORS 限制，须经 Rust reqwest 代理；
-//! client_id 支持运行时解析（环境变量 / 程序目录 .env / 应用数据目录 .env），并回退构建期注入值
+//! client_id 支持运行时解析（环境变量 / 程序目录 .env / 数据目录 .env），并回退构建期注入值
 //! （仅需 OAuth App 的 client_id，无需 client secret）。
 
 use std::sync::OnceLock;
 
 use serde::Serialize;
-use tauri::Manager;
 
 const GITHUB_DEVICE_CODE_URL: &str = "https://github.com/login/device/code";
 const GITHUB_ACCESS_TOKEN_URL: &str = "https://github.com/login/oauth/access_token";
@@ -187,7 +186,7 @@ pub fn sync_github_client_id(app: tauri::AppHandle) -> Option<String> {
             env_paths.push(dir.join(".env"));
         }
     }
-    if let Ok(dir) = app.path().app_config_dir() {
+    if let Ok(dir) = crate::paths::config_dir(&app) {
         env_paths.push(dir.join(".env"));
     }
     for path in env_paths {

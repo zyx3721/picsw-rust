@@ -183,10 +183,12 @@ uploads/{timestamp}-{origin}{ext}
 | 项 | 位置 |
 | --- | --- |
 | 程序文件 | 安装时选择的目录（Windows 默认 `%LOCALAPPDATA%\PicBed Switcher\`） |
-| 业务数据 | 应用数据目录下的 `picbed.db`（Windows 为 `%APPDATA%\com.picsw.desktop\`） |
-| 任务临时文件 | 应用数据目录下的 `local-tasks\<任务ID>\`（任务完成后自动清理） |
+| 业务数据 | 程序目录下 `data\picbed.db`（安装版与便携版一致） |
+| 任务临时文件 | 程序目录下 `data\local-tasks\<任务ID>\`（任务完成后自动清理） |
+| WebView 数据 | 程序目录下 `webview\`（界面偏好与本地状态，可安全删除） |
 
-- 安装路径与应用数据目录相互独立，自定义安装位置不影响数据存放
-- 备份：关闭应用后拷贝 `picbed.db`（建议连同 `-wal`、`-shm` 文件）
-- 迁移：将备份文件放回新机器的应用数据目录即可
+- 数据跟随程序目录存放，Windows 安装版与便携版都写入程序同目录的 `data` 文件夹；请避免把程序放在无写入权限的目录
+- 从旧版本升级：首次启动会自动把 `%APPDATA%\com.picsw.desktop` 中的既有数据迁移到 `data` 目录并删除旧目录；若新旧目录存在同名文件，旧文件会保留在 `data\legacy-migrated\` 下，不会被覆盖
+- 备份：关闭应用后拷贝 `data\picbed.db`（建议连同 `-wal`、`-shm` 文件）
+- 迁移：将备份文件放回新机器程序目录的 `data` 文件夹即可
 - 云同步相关数据不随 `picbed.db` 备份：GitHub 令牌存于系统钥匙串（或机器绑定加密文件），同步进度快照存于 WebView 本地存储；换机迁移后需重新连接 GitHub 并输入同步密码解锁，云端 Gist 会自动重新对齐

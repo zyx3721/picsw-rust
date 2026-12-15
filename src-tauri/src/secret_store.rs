@@ -2,7 +2,7 @@
 //!
 //! 优先写入系统钥匙串（macOS Keychain / Windows 凭据管理器 / Linux Secret Service）；
 //! 无钥匙串环境（无桌面的 Linux 等）自动回退到机器绑定的 AES-256-GCM 加密文件
-//! （`app_config_dir()/secrets.bin`），密钥由 machine-uid 经 SHA-256 派生。
+//! （`config_dir()/secrets.bin`），密钥由 machine-uid 经 SHA-256 派生。
 //! 回退属于混淆级防护：可防同机其他普通用户直读，不防本用户与 root，换机/重装后不可解密。
 //!
 //! 实际落点由调用方记录（前端保存 backend 字符串），读取时按记录直取，不做猜测。
@@ -16,7 +16,6 @@ use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::Manager;
 
 /// 凭据实际存储位置
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,9 +47,7 @@ impl SecretBackend {
 const KEYRING_SERVICE: &str = "com.picsw.desktop";
 
 pub fn config_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_config_dir()
-        .map_err(|e| format!("获取配置目录失败: {e}"))
+    crate::paths::config_dir(app)
 }
 
 /// 保存密钥：优先钥匙串，失败自动落加密文件，返回实际落点
@@ -110,7 +107,7 @@ fn delete_keyring(key_id: &str) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// 加密文件后端：app_config_dir()/secrets.bin
+// 加密文件后端：config_dir()/secrets.bin
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize)]

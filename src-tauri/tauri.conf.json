@@ -13,6 +13,8 @@
   "app": {
     "windows": [
       {
+        "label": "main",
+        "create": false,
         "title": "图床转站助手",
         "width": 1440,
         "height": 900,

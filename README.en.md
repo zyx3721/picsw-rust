@@ -92,7 +92,7 @@ The same host-swap scenario, side by side:
 │  task queue (tokio mpsc + SQLite)        │
 └────────────────┬───────────────────────┘
                  ▼
-   SQLite (picbed.db in the app data dir)
+   SQLite (picbed.db in the data folder next to the executable)
 ```
 
 - **Who does what** — The Vue workspace handles picking documents, choosing hosts and showing progress and results; document parsing, URL detection, image upload and replacement, and task scheduling all happen in the Rust core.
@@ -201,13 +201,13 @@ Image-host tokens/keys stored AES-256-GCM encrypted, masked in the UI
         +
 Frontend and backend talk over Tauri IPC — no TCP ports listened on
         +
-Everything stays in the local app data directory, ready to back up
+Everything stays in the data folder next to the executable, ready to back up
 ```
 
-- **All data is local** — Configurations, tasks and history live in the app data directory (`%APPDATA%\com.picsw.desktop\picbed.db` on Windows); no business data is ever uploaded.
+- **All data is local** — Configurations, tasks and history live in the `data` folder next to the executable (`<app folder>\data\picbed.db` on Windows, identical for installer and portable builds); no business data is ever uploaded. When upgrading from an older version, existing data in `%APPDATA%\com.picsw.desktop` is migrated into `data` on first launch and the old folder is removed.
 - **Encrypted secrets** — Image-host tokens/secret keys are stored encrypted and masked when displayed.
 - **Zero-knowledge cloud sync** — Cloud sync covers image-host configurations only: they are encrypted with a key derived from your sync password (AES-256-GCM) before reaching a private GitHub Gist, so the cloud only ever holds ciphertext. The sync password is remembered in the local secret store (OS keychain first, falling back to a machine-bound encrypted file) and can be locked out with one click in the sync panel; the GitHub token lives in the OS keychain (falling back to a machine-bound encrypted file when unavailable). Connecting supports device authorization flow (see the [GitHub OAuth App & Device Flow Guide](docs/github-oauth-device-flow.md) — keep Token expiration disabled in the OAuth App, otherwise access tokens expire after 8 hours) or a personal access token.
-- **Regular backups** — Close the app and back up `picbed.db` (plus its `-wal` / `-shm` files) from the app data directory.
+- **Regular backups** — Close the app and back up `picbed.db` (plus its `-wal` / `-shm` files) from the `data` folder next to the executable.
 
 ## FAQ
 
@@ -217,7 +217,7 @@ Check in order: host configuration, token/secret validity, network connectivity,
 
 **How do I back up data?**
 
-Close the app and back up `picbed.db` (and its `-wal` / `-shm` files); to migrate, restore the backup into the same directory on the new machine.
+Close the app and back up `picbed.db` (and its `-wal` / `-shm` files) from the `data` folder next to the executable; to migrate, restore the backup into the same relative location on the new machine.
 
 **Which local image references are supported?**
 
@@ -252,6 +252,7 @@ picsw-rust/
 │   │   ├── markdown.rs       Image extraction / host detection / URL replacement
 │   │   ├── crypto.rs         AES-256-GCM config encryption
 │   │   ├── db.rs             SQLite connection & schema
+│   │   ├── paths.rs          Runtime folder resolution (portable data/webview on Windows, legacy migration)
 │   │   ├── models.rs         Data models
 │   │   ├── types_def.rs      Image-host metadata
 │   ├── icons/                App icons and installer images (source image: app-icon.png)
