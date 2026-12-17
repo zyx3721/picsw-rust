@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ChevronDown, Download, FileCheck2, FileSearch, FolderOpen, ImagePlus, Trash2, UploadCloud, Wand2 } from 'lucide-vue-next';
+import { ChevronDown, ChevronUp, Download, FileCheck2, FileSearch, FolderOpen, ImagePlus, Search, Trash2, UploadCloud, Wand2, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
+import { useQueueSearch } from '../../composables/workspace/queueSearch';
 import type { ConversionRecordDetail, LocalDocument, ScannedLocalImage } from '../../composables/workspace/types';
 import { t } from '../../i18n';
 import { localizeError, localizeImageError } from '../../i18n/errorText';
@@ -61,6 +62,18 @@ type ClearTarget = 'documents' | 'images';
 
 const clearTarget = ref<ClearTarget | null>(null);
 const pendingScan = ref<ScannedLocalImage[] | null>(null);
+const {
+  queueSearch,
+  currentMatchIndex,
+  normalizedQueueQuery,
+  queueMatchIds,
+  currentMatchId,
+  filenameSegments,
+  setQueueListRef,
+  setQueueRowRef,
+  stepQueueMatch,
+  clearQueueSearch,
+} = useQueueSearch(localDocuments);
 const localListSummary = computed(() => {
   let references = 0;
   let duplicates = 0;
@@ -169,20 +182,77 @@ function closeLocalReplaceConfirm() {
       </div>
     </div>
     <div v-if="localDocuments.length" class="batch-list-head">
-      <span>{{ localListSummary }}</span>
-      <button class="ghost danger-text" type="button" :disabled="loading" @click="clearTarget = 'documents'">
-        <Trash2 :size="15" />{{ t('convert.clearAll') }}
-      </button>
+      <span class="batch-list-count">{{ localListSummary }}</span>
+      <div class="batch-list-tools">
+        <div
+          class="queue-search"
+          role="search"
+          @keydown.up.prevent="stepQueueMatch(-1)"
+          @keydown.down.prevent="stepQueueMatch(1)"
+        >
+          <Search :size="15" />
+          <input
+            v-model="queueSearch"
+            type="search"
+            :placeholder="t('convert.searchPlaceholder')"
+            :aria-label="t('convert.searchPlaceholder')"
+          />
+          <span v-if="normalizedQueueQuery" class="queue-search-count" :class="{ 'no-match': !queueMatchIds.length }">
+            {{
+              queueMatchIds.length
+                ? t('convert.searchMatchCount', { current: currentMatchIndex + 1, total: queueMatchIds.length })
+                : t('convert.searchNoMatch')
+            }}
+          </span>
+          <AppTooltip :label="t('convert.searchPrev')" wrap center>
+            <button
+              class="queue-search-nav"
+              type="button"
+              :disabled="!queueMatchIds.length"
+              :aria-label="t('convert.searchPrev')"
+              @click="stepQueueMatch(-1)"
+            >
+              <ChevronUp :size="15" />
+            </button>
+          </AppTooltip>
+          <AppTooltip :label="t('convert.searchNext')" wrap center>
+            <button
+              class="queue-search-nav"
+              type="button"
+              :disabled="!queueMatchIds.length"
+              :aria-label="t('convert.searchNext')"
+              @click="stepQueueMatch(1)"
+            >
+              <ChevronDown :size="15" />
+            </button>
+          </AppTooltip>
+          <AppTooltip v-if="queueSearch" :label="t('convert.searchClear')" wrap center>
+            <button
+              class="queue-search-clear"
+              type="button"
+              :aria-label="t('convert.searchClear')"
+              @click="clearQueueSearch"
+            >
+              <X :size="14" />
+            </button>
+          </AppTooltip>
+        </div>
+        <button class="ghost danger-text" type="button" :disabled="loading" @click="clearTarget = 'documents'">
+          <Trash2 :size="15" />{{ t('convert.clearAll') }}
+        </button>
+      </div>
     </div>
-    <div class="batch-list local-list">
+    <div :ref="setQueueListRef" class="batch-list local-list">
       <div
         v-for="item in localDocuments"
         :key="item.id"
+        :ref="element => setQueueRowRef(item.id, element)"
         class="batch-row"
+        :class="{ 'queue-search-current': item.id === currentMatchId }"
         :data-status="item.status"
       >
         <div class="row-info">
-          <strong>{{ item.filename }}</strong>
+          <strong><template v-for="(segment, index) in filenameSegments(item.filename)" :key="index"><mark v-if="segment.matched" class="queue-search-hit" :class="{ current: item.id === currentMatchId }">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></strong>
           <AppTooltip
             v-if="item.displayPath && item.displayPath !== item.filename"
             :label="item.sourcePath || item.displayPath"

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Download, Eye, FileCheck2, FileSearch, FolderOpen, Plus, Search, Trash2, UploadCloud, Wand2, X } from 'lucide-vue-next';
-import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue';
+import { ref } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
+import { useQueueSearch } from '../../composables/workspace/queueSearch';
 import type { BatchFile, ConversionRecordDetail } from '../../composables/workspace/types';
 import { t } from '../../i18n';
 import { localizeError, localizeImageError } from '../../i18n/errorText';
@@ -47,19 +48,18 @@ const {
 } = useWorkspaceContext();
 
 const clearConfirmOpen = ref(false);
-const queueSearch = ref('');
-const batchListRef = ref<HTMLElement | null>(null);
-const batchRowRefs = new Map<string, HTMLElement>();
-const currentMatchIndex = ref(0);
-const normalizedQueueQuery = computed(() => queueSearch.value.trim().toLowerCase());
-const queueMatchIds = computed(() =>
-  normalizedQueueQuery.value
-    ? batchFiles.value
-        .filter(file => file.filename.toLowerCase().includes(normalizedQueueQuery.value))
-        .map(file => file.id)
-    : []
-);
-const currentMatchId = computed(() => queueMatchIds.value[currentMatchIndex.value] ?? null);
+const {
+  queueSearch,
+  currentMatchIndex,
+  normalizedQueueQuery,
+  queueMatchIds,
+  currentMatchId,
+  filenameSegments,
+  setQueueListRef,
+  setQueueRowRef,
+  stepQueueMatch,
+  clearQueueSearch,
+} = useQueueSearch(batchFiles);
 
 function failedDetails(file: BatchFile): ConversionRecordDetail[] {
   return (file.details || []).filter(detail => detail.status === 'failed');
@@ -82,65 +82,6 @@ function closeFolderScope() {
 function closeReplaceConfirm() {
   if (!replacing.value) replaceConfirmOpen.value = false;
 }
-
-type FilenameSegment = { text: string; matched: boolean };
-
-function filenameSegments(filename: string): FilenameSegment[] {
-  const query = normalizedQueueQuery.value;
-  if (!query) return [{ text: filename, matched: false }];
-  const lower = filename.toLowerCase();
-  const segments: FilenameSegment[] = [];
-  let start = 0;
-  let index = lower.indexOf(query, start);
-  while (index !== -1) {
-    if (index > start) segments.push({ text: filename.slice(start, index), matched: false });
-    segments.push({ text: filename.slice(index, index + query.length), matched: true });
-    start = index + query.length;
-    index = lower.indexOf(query, start);
-  }
-  if (start < filename.length) segments.push({ text: filename.slice(start), matched: false });
-  return segments;
-}
-
-function setBatchRowRef(id: string, element: Element | ComponentPublicInstance | null) {
-  if (element instanceof HTMLElement) batchRowRefs.set(id, element);
-  else batchRowRefs.delete(id);
-}
-
-function scrollToCurrentMatch() {
-  const id = currentMatchId.value;
-  const container = batchListRef.value;
-  const row = id ? batchRowRefs.get(id) : null;
-  if (!id || !container || !row) return;
-  const top = row.offsetTop - (container.clientHeight - row.offsetHeight) / 2;
-  container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-}
-
-function stepQueueMatch(delta: number) {
-  const total = queueMatchIds.value.length;
-  if (!total) return;
-  currentMatchIndex.value = (currentMatchIndex.value + delta + total) % total;
-  nextTick(scrollToCurrentMatch);
-}
-
-function clearQueueSearch() {
-  queueSearch.value = '';
-  currentMatchIndex.value = 0;
-}
-
-watch(normalizedQueueQuery, () => {
-  currentMatchIndex.value = 0;
-  if (!normalizedQueueQuery.value) return;
-  nextTick(scrollToCurrentMatch);
-});
-
-watch(queueMatchIds, () => {
-  if (!queueMatchIds.value.length) {
-    currentMatchIndex.value = 0;
-    return;
-  }
-  if (currentMatchIndex.value >= queueMatchIds.value.length) currentMatchIndex.value = 0;
-});
 </script>
 
 <template>
@@ -246,11 +187,11 @@ watch(queueMatchIds, () => {
         </button>
       </div>
     </div>
-    <div ref="batchListRef" class="batch-list">
+    <div :ref="setQueueListRef" class="batch-list">
       <div
         v-for="file in batchFiles"
         :key="file.id"
-        :ref="element => setBatchRowRef(file.id, element)"
+        :ref="element => setQueueRowRef(file.id, element)"
         class="batch-row"
         :class="{ 'queue-search-current': file.id === currentMatchId }"
         :data-status="file.status"
