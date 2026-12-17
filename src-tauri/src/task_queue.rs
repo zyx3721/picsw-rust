@@ -468,6 +468,26 @@ fn finish_task_document(app: &AppHandle, document_id: Option<i64>, status: &str,
     });
 }
 
+/// 写入任务完成状态与计数并记录结束时间
+fn finalize_task_status(
+    conn: &rusqlite::Connection,
+    task_id: i64,
+    status: &str,
+    success: i64,
+    partial: i64,
+    failed: i64,
+    skipped: i64,
+    message: &str,
+    error: &str,
+) -> rusqlite::Result<()> {
+    let now = now_string();
+    conn.execute(
+        "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, skipped = ?6, message = ?7, error = ?8, ended_at = ?9, updated_at = ?9 WHERE id = ?1",
+        rusqlite::params![task_id, status, success, partial, failed, skipped, message, error, now],
+    )?;
+    Ok(())
+}
+
 async fn run_convert_task(app: &AppHandle, task_id: i64) {
     let Some(task) = with_db(app, |conn| load_task(conn, task_id)) else { return };
     let Some(task) = task else { return };
@@ -622,12 +642,11 @@ async fn run_convert_task(app: &AppHandle, task_id: i64) {
 
     let status = if failed > 0 { "failed" } else { "success" };
     let message = format!("转换完成，成功 {} 个，部分 {} 个，失败 {} 个，跳过 {} 个", success, partial, failed, skipped);
-    let _ = with_db(app, |conn| {
-        conn.execute(
-            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, skipped = ?6, message = ?7, error = ?8, ended_at = ?9, updated_at = ?9 WHERE id = ?1",
-            rusqlite::params![task_id, status, success, partial, failed, skipped, message, first_error, now_string(), now_string()],
-        )
-    });
+    if let Some(Err(error)) = with_db(app, |conn| {
+        finalize_task_status(conn, task_id, status, success, partial, failed, skipped, &message, &first_error)
+    }) {
+        eprintln!("保存转换任务 {task_id} 完成状态失败: {error}");
+    }
     app.state::<AppState>().clear_cancel(task_id);
 }
 
@@ -795,12 +814,11 @@ async fn run_local_convert_task(
 
     let status = if failed > 0 { "failed" } else { "success" };
     let message = format!("本地图片上传完成，成功 {} 个，部分 {} 个，失败 {} 个，跳过 {} 个", success, partial, failed, skipped);
-    let _ = with_db(app, |conn| {
-        conn.execute(
-            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, skipped = ?6, message = ?7, error = ?8, ended_at = ?9, updated_at = ?9 WHERE id = ?1",
-            rusqlite::params![task_id, status, success, partial, failed, skipped, message, first_error, now_string(), now_string()],
-        )
-    });
+    if let Some(Err(error)) = with_db(app, |conn| {
+        finalize_task_status(conn, task_id, status, success, partial, failed, skipped, &message, &first_error)
+    }) {
+        eprintln!("保存本地任务 {task_id} 完成状态失败: {error}");
+    }
     app.state::<AppState>().clear_cancel(task_id);
 }
 
@@ -1095,7 +1113,7 @@ pub fn safe_local_task_name(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_serial_repository, mark_task_cancelled, mark_task_interrupted, prepare_task_resume};
+    use super::{finalize_task_status, is_serial_repository, mark_task_cancelled, mark_task_interrupted, prepare_task_resume};
     use rusqlite::Connection;
 
     fn test_connection() -> Connection {
@@ -1164,6 +1182,39 @@ mod tests {
             rusqlite::params![task_id, status, processed_images],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn finalizes_task_with_all_counters() {
+        let conn = test_connection();
+        insert_task(&conn, 1, "running", 1, 0, 0);
+
+        finalize_task_status(&conn, 1, "success", 1, 0, 0, 0, "转换完成", "").unwrap();
+
+        let (status, success, partial, failed, skipped, message, error, ended_at): (
+            String,
+            i64,
+            i64,
+            i64,
+            i64,
+            String,
+            String,
+            Option<String>,
+        ) = conn
+            .query_row(
+                "SELECT status, success, partial, failed, skipped, message, error, ended_at FROM conversion_tasks WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "success");
+        assert_eq!(success, 1);
+        assert_eq!(partial, 0);
+        assert_eq!(failed, 0);
+        assert_eq!(skipped, 0);
+        assert_eq!(message, "转换完成");
+        assert_eq!(error, "");
+        assert!(ended_at.is_some());
     }
 
     #[test]
