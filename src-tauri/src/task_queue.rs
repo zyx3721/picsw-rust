@@ -542,16 +542,18 @@ async fn run_convert_task(app: &AppHandle, task_id: i64) {
         if app.state::<AppState>().is_task_cancelled(Some(task_id)) {
             break;
         }
-        let permit = semaphore.clone().acquire_owned().await.expect("semaphore open");
-        if app.state::<AppState>().is_task_cancelled(Some(task_id)) {
-            drop(permit);
-            break;
-        }
         let app = app.clone();
         let upload_cache = upload_cache.clone();
+        let semaphore = semaphore.clone();
         let document_id = document_ids.get(index).copied();
         set.spawn(async move {
+            let permit = semaphore.acquire_owned().await.expect("semaphore open");
             let state = app.state::<AppState>();
+            if state.is_task_cancelled(Some(task_id)) {
+                drop(permit);
+                let filename = document_filename(&file.filename);
+                return (document_id, Err((filename, engine::TASK_CANCELLED.to_string())));
+            }
             mark_document_running(&app, document_id);
             let result = engine::convert_one(&state, &file, &upload_cache, Some(task_id), document_id).await;
             drop(permit);
@@ -691,19 +693,21 @@ async fn run_local_convert_task(
         if app.state::<AppState>().is_task_cancelled(Some(task_id)) {
             break;
         }
-        let permit = semaphore.clone().acquire_owned().await.expect("semaphore open");
-        if app.state::<AppState>().is_task_cancelled(Some(task_id)) {
-            drop(permit);
-            break;
-        }
         let app = app.clone();
         let target = target.clone();
         let target_config = target_config.clone();
         let load_image = load_image.clone();
         let upload_cache = upload_cache.clone();
+        let semaphore = semaphore.clone();
         let document_id = document_ids.get(index).copied();
         set.spawn(async move {
+            let permit = semaphore.acquire_owned().await.expect("semaphore open");
             let state = app.state::<AppState>();
+            if state.is_task_cancelled(Some(task_id)) {
+                drop(permit);
+                let filename = document_filename(&document.filename);
+                return (document_id, Err((filename, engine::TASK_CANCELLED.to_string())));
+            }
             mark_document_running(&app, document_id);
             let result = engine::convert_local_one(
                 &state,
