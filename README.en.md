@@ -56,6 +56,7 @@ Your documents, conversion history and image-host credentials stay on your own d
   - "Replace All" below it writes the converted results back to documents imported from a folder; files added by file picker, drag-and-drop or paste have no source path and are skipped with a notice.
   - Backing up originals as `.bak` is optional and off by default.
   - A single image failure does not abort the document: failed images keep their original URLs and are listed in the document card, and the document is marked "partially done"; only a document whose images all fail is marked failed.
+  - A document with no images is marked "skipped", not failed, and is counted separately in the task progress statistics.
   - Images already in the target host account (same repository and branch, same bucket and region, same MinIO endpoint and bucket, or same EasyImage host) are checked for accessibility and skipped instead of re-uploaded, shown in a separate info-colored category.
   - Inaccessible URLs are reported as problem images; custom domains and Upyun are not skipped.
 - **Local upload**

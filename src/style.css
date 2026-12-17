@@ -2149,6 +2149,9 @@ svg {
 .batch-row[data-status='failed']::before {
   background: var(--danger);
 }
+.batch-row[data-status='skipped']::before {
+  background: #38bdf8;
+}
 .batch-row > div:first-child,
 .config-row > div:first-child {
   display: grid;
@@ -3029,6 +3032,25 @@ th {
   color: var(--muted);
   font-weight: 800;
 }
+.task-progress-stats .task-progress-stat-skipped {
+  color: #0369a1;
+  background: #e0f2fe;
+  border-color: #bae6fd;
+}
+.task-progress-head {
+  width: 100%;
+}
+.task-progress-total {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .task-progress-docs {
   display: grid;
   gap: 8px;
@@ -3132,6 +3154,13 @@ th {
 }
 .task-progress-doc[data-status='failed'] .task-progress-doc-meter span {
   background: var(--danger);
+}
+.task-progress-doc[data-status='skipped'] .task-progress-doc-status {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.task-progress-doc[data-status='skipped'] .task-progress-doc-meter span {
+  background: #38bdf8;
 }
 .task-progress-doc[data-status='interrupted'] .task-progress-doc-status {
   background: var(--warning-soft);
@@ -3685,6 +3714,12 @@ html.dark .github-proxy-icon {
 }
 html.dark .task-progress-icon[data-status='interrupted'] {
   border-color: rgba(251, 191, 36, 0.35);
+}
+html.dark .task-progress-stats .task-progress-stat-skipped,
+html.dark .task-progress-doc[data-status='skipped'] .task-progress-doc-status {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.35);
 }
 html.dark .close-dialog-head {
   background: rgba(248, 113, 113, 0.14);

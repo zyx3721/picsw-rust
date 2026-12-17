@@ -49,6 +49,7 @@ type DownloadWorkspaceDeps = {
     success?: number;
     partial?: number;
     failed?: number;
+    skipped?: number;
     documents?: TaskDocumentProgress[];
     taskId?: number;
     taskKind?: TaskKind;
@@ -343,11 +344,12 @@ export function useWorkspaceDownload({
 
   function syncDownloadTaskProgress(task: ConversionTask, documents?: TaskDocumentProgress[]) {
     updateTaskProgress({
-      current: Math.min(task.success + task.partial + task.failed, task.total),
+      current: Math.min(task.success + task.partial + task.failed + task.skipped, task.total),
       total: task.total,
       success: task.success,
       partial: task.partial,
       failed: task.failed,
+      skipped: task.skipped,
       message: localizeBackendText(task.message) || t('msg.download.taskRunning'),
       documents,
     });
@@ -379,7 +381,7 @@ export function useWorkspaceDownload({
             status: 'interrupted',
             message,
             detail: t('msg.taskInterruptedHint'),
-            current: data.task.success + data.task.partial + data.task.failed,
+            current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
             resumable: data.resumable === true,
           });
           showError(message);
@@ -388,7 +390,7 @@ export function useWorkspaceDownload({
           finishTaskProgress({
             status: 'cancelled',
             message: t('msg.taskCancelled'),
-            current: data.task.success + data.task.partial + data.task.failed,
+            current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
           });
           showMessage(t('msg.taskCancelled'));
         } else {

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS conversion_tasks (
     success INTEGER NOT NULL DEFAULT 0,
     partial INTEGER NOT NULL DEFAULT 0,
     failed INTEGER NOT NULL DEFAULT 0,
+    skipped INTEGER NOT NULL DEFAULT 0,
     message TEXT NOT NULL DEFAULT '',
     payload TEXT NOT NULL DEFAULT '',
     error TEXT NOT NULL DEFAULT '',
@@ -92,6 +93,7 @@ pub fn init_db(data_dir: &Path) -> Result<Connection, String> {
         .map_err(|e| e.to_string())?;
     conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
     ensure_column(&conn, "conversion_tasks", "partial", "partial INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(&conn, "conversion_tasks", "skipped", "skipped INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(&conn, "conversion_records", "document_index", "document_index INTEGER NOT NULL DEFAULT -1")?;
     Ok(conn)
 }

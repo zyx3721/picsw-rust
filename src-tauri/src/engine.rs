@@ -185,9 +185,34 @@ pub async fn convert_one(
     };
     let images = extract_markdown_images(&req.content);
     if images.is_empty() {
-        let err = "未识别到图片地址".to_string();
-        write_failed_record(state, &document_filename(&req.filename), "unknown", "unknown", &err, req.document_index, task_id);
-        return Err(err);
+        let filename = document_filename(&req.filename);
+        let record_value = {
+            let conn = lock_db(state);
+            let record = insert_record(
+                &conn,
+                RecordInsert {
+                    original_filename: filename.clone(),
+                    source_picbed: "unknown".to_string(),
+                    target_picbed: target.picbed_type.clone(),
+                    status: "skipped".to_string(),
+                    error_message: String::new(),
+                    image_count: 0,
+                    task_id,
+                    converted_content: req.content.clone(),
+                    document_index: req.document_index,
+                },
+            )?;
+            record_json(&conn, record)?
+        };
+        return Ok(serde_json::json!({
+            "filename": filename,
+            "content": req.content,
+            "changed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "status": "skipped",
+            "record": record_value,
+        }));
     }
     let source_picbed = summarize_source_pic_beds(&images);
     let unique_urls = collect_unique_urls(&images);
@@ -315,7 +340,34 @@ pub async fn convert_local_one(
     }
     let images = extract_markdown_images(&document.content);
     if images.is_empty() {
-        return Err("未识别到图片地址".to_string());
+        let filename = document_filename(&document.filename);
+        let record_value = {
+            let conn = lock_db(state);
+            let record = insert_record(
+                &conn,
+                RecordInsert {
+                    original_filename: filename.clone(),
+                    source_picbed: "local".to_string(),
+                    target_picbed: target.picbed_type.clone(),
+                    status: "skipped".to_string(),
+                    error_message: String::new(),
+                    image_count: 0,
+                    task_id,
+                    converted_content: document.content.clone(),
+                    document_index: -1,
+                },
+            )?;
+            record_json(&conn, record)?
+        };
+        return Ok(serde_json::json!({
+            "filename": filename,
+            "content": document.content,
+            "changed": 0,
+            "failed": 0,
+            "skipped": 0,
+            "status": "skipped",
+            "record": record_value,
+        }));
     }
     let mut mapping_by_source: HashMap<String, String> = HashMap::new();
     let mut mapping_by_normalized: HashMap<String, String> = HashMap::new();

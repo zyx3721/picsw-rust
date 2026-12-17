@@ -40,7 +40,8 @@ const runningDocumentCount = computed(
 );
 
 function documentPercent(document: TaskDocumentProgress) {
-  if (document.status === 'success') return 100;
+  if (document.status === 'success' || document.status === 'skipped') return 100;
+  if (document.status === 'queued') return 0;
   if (!document.total_images) return 0;
   return Math.min(100, Math.round((document.processed_images / document.total_images) * 100));
 }
@@ -52,6 +53,7 @@ function documentStatusLabel(status: TaskDocumentProgress['status']) {
     success: t('dlg.task.docSuccess'),
     partial: t('dlg.task.docPartial'),
     failed: t('dlg.task.docFailed'),
+    skipped: t('dlg.task.docSkipped'),
     interrupted: t('dlg.task.docInterrupted'),
     cancelled: t('dlg.task.docCancelled'),
   }[status];
@@ -65,7 +67,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
 <template>
   <div v-if="taskProgress.open" class="modal-backdrop task-progress-backdrop" role="presentation">
     <section class="confirm-dialog task-progress-dialog" role="dialog" aria-modal="true" aria-labelledby="task-progress-title">
-      <div class="dialog-head">
+      <div class="dialog-head task-progress-head">
         <div class="dialog-icon task-progress-icon" :data-status="taskProgress.status">
           <LoaderCircle v-if="isRunning" :size="24" class="spin-icon" />
           <CheckCircle2 v-else-if="taskProgress.status === 'success'" :size="24" />
@@ -74,6 +76,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
           <XCircle v-else :size="24" />
         </div>
         <h2 id="task-progress-title">{{ taskProgress.title }}</h2>
+        <span class="task-progress-total">{{ t('dlg.task.progress', { current: taskProgress.current, total: taskProgress.total }) }}</span>
       </div>
       <div class="dialog-copy">
         <p>{{ taskProgress.message }}</p>
@@ -83,10 +86,10 @@ function documentCountLabel(document: TaskDocumentProgress) {
         <span :style="{ width: progressPercent + '%' }"></span>
       </div>
       <div class="task-progress-stats">
-        <span>{{ t('dlg.task.progress', { current: taskProgress.current, total: taskProgress.total }) }}</span>
         <span>{{ t('dlg.task.successCount', { count: taskProgress.success }) }}</span>
         <span>{{ t('dlg.task.partialCount', { count: taskProgress.partial }) }}</span>
         <span>{{ t('dlg.task.failedCount', { count: taskProgress.failed }) }}</span>
+        <span class="task-progress-stat-skipped">{{ t('dlg.task.skippedCount', { count: taskProgress.skipped }) }}</span>
       </div>
       <div v-if="taskProgress.documents.length" class="task-progress-docs" aria-live="polite">
         <div class="task-progress-docs-head">

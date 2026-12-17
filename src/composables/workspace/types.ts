@@ -54,7 +54,7 @@ export type BatchFile = {
   images: MarkdownImage[];
   convertedContent: string;
   changed: number;
-  status: 'ready' | 'analyzed' | 'success' | 'partial' | 'failed';
+  status: 'ready' | 'analyzed' | 'success' | 'partial' | 'failed' | 'skipped';
   error: string;
   details?: ConversionRecordDetail[];
   previewOpen?: boolean;
@@ -95,6 +95,7 @@ export type ConversionTask = {
   success: number;
   partial: number;
   failed: number;
+  skipped: number;
   message: string;
   error?: string;
   created_at: string;
@@ -110,7 +111,7 @@ export type LocalDocument = {
   missing: string[];
   convertedContent: string;
   changed: number;
-  status: 'ready' | 'analyzed' | 'success' | 'partial' | 'failed';
+  status: 'ready' | 'analyzed' | 'success' | 'partial' | 'failed' | 'skipped';
   error: string;
   details?: ConversionRecordDetail[];
 };
@@ -202,7 +203,7 @@ export type TaskDocumentProgress = {
   filename: string;
   total_images: number;
   processed_images: number;
-  status: 'queued' | 'running' | 'success' | 'partial' | 'failed' | 'interrupted' | 'cancelled';
+  status: 'queued' | 'running' | 'success' | 'partial' | 'failed' | 'skipped' | 'interrupted' | 'cancelled';
   error: string;
 };
 
@@ -216,6 +217,7 @@ export type TaskProgressState = {
   success: number;
   partial: number;
   failed: number;
+  skipped: number;
   status: TaskProgressStatus;
   closable: boolean;
   documents: TaskDocumentProgress[];

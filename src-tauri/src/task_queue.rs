@@ -72,9 +72,10 @@ fn mark_task_interrupted(conn: &rusqlite::Connection, task_id: i64) -> rusqlite:
     let success = count_documents(conn, task_id, "success");
     let partial = count_documents(conn, task_id, "partial");
     let failed = count_documents(conn, task_id, "failed");
+    let skipped = count_documents(conn, task_id, "skipped");
     conn.execute(
-        "UPDATE conversion_tasks SET status = 'interrupted', success = ?2, partial = ?3, failed = ?4, message = ?5, error = ?6, ended_at = ?7, updated_at = ?7 WHERE id = ?1 AND status = 'running'",
-        rusqlite::params![task_id, success, partial, failed, INTERRUPTED_TASK_MESSAGE, INTERRUPTED_TASK_ERROR, now],
+        "UPDATE conversion_tasks SET status = 'interrupted', success = ?2, partial = ?3, failed = ?4, skipped = ?5, message = ?6, error = ?7, ended_at = ?8, updated_at = ?8 WHERE id = ?1 AND status = 'running'",
+        rusqlite::params![task_id, success, partial, failed, skipped, INTERRUPTED_TASK_MESSAGE, INTERRUPTED_TASK_ERROR, now],
     )?;
     Ok(())
 }
@@ -170,6 +171,7 @@ struct TaskDocumentState {
     success: i64,
     partial: i64,
     failed: i64,
+    skipped: i64,
 }
 
 fn prepare_task_documents(app: &AppHandle, task_id: i64) -> TaskDocumentState {
@@ -177,13 +179,13 @@ fn prepare_task_documents(app: &AppHandle, task_id: i64) -> TaskDocumentState {
         let rows = {
             let mut stmt = match conn.prepare("SELECT id, status FROM conversion_task_documents WHERE task_id = ?1 ORDER BY id ASC") {
                 Ok(stmt) => stmt,
-                Err(_) => return TaskDocumentState { completed: HashSet::new(), success: 0, partial: 0, failed: 0 },
+                Err(_) => return TaskDocumentState { completed: HashSet::new(), success: 0, partial: 0, failed: 0, skipped: 0 },
             };
             stmt.query_map([task_id], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))
                 .map(|rows| rows.filter_map(|row| row.ok()).collect::<Vec<_>>())
                 .unwrap_or_default()
         };
-        let mut state = TaskDocumentState { completed: HashSet::new(), success: 0, partial: 0, failed: 0 };
+        let mut state = TaskDocumentState { completed: HashSet::new(), success: 0, partial: 0, failed: 0, skipped: 0 };
         for (document_id, status) in rows {
             match status.as_str() {
                 "success" => {
@@ -198,6 +200,10 @@ fn prepare_task_documents(app: &AppHandle, task_id: i64) -> TaskDocumentState {
                     state.failed += 1;
                     state.completed.insert(document_id);
                 }
+                "skipped" => {
+                    state.skipped += 1;
+                    state.completed.insert(document_id);
+                }
                 _ => {}
             }
         }
@@ -207,7 +213,7 @@ fn prepare_task_documents(app: &AppHandle, task_id: i64) -> TaskDocumentState {
         );
         state
     })
-    .unwrap_or(TaskDocumentState { completed: HashSet::new(), success: 0, partial: 0, failed: 0 })
+    .unwrap_or(TaskDocumentState { completed: HashSet::new(), success: 0, partial: 0, failed: 0, skipped: 0 })
 }
 
 fn document_name_key(name: &str) -> String {
@@ -328,9 +334,10 @@ pub fn prepare_task_resume(conn: &rusqlite::Connection, task_id: i64) -> rusqlit
     let success = count_documents(conn, task_id, "success");
     let partial = count_documents(conn, task_id, "partial");
     let failed = count_documents(conn, task_id, "failed");
+    let skipped = count_documents(conn, task_id, "skipped");
     conn.execute(
-        "UPDATE conversion_tasks SET status = 'queued', success = ?2, partial = ?3, failed = ?4, message = '任务已恢复，等待继续执行', error = '', ended_at = NULL, updated_at = ?5 WHERE id = ?1",
-        rusqlite::params![task_id, success, partial, failed, now],
+        "UPDATE conversion_tasks SET status = 'queued', success = ?2, partial = ?3, failed = ?4, skipped = ?5, message = '任务已恢复，等待继续执行', error = '', ended_at = NULL, updated_at = ?6 WHERE id = ?1",
+        rusqlite::params![task_id, success, partial, failed, skipped, now],
     )?;
     Ok(())
 }
@@ -403,10 +410,11 @@ fn mark_task_cancelled(conn: &rusqlite::Connection, task_id: i64) -> rusqlite::R
     let success = count_documents(conn, task_id, "success");
     let partial = count_documents(conn, task_id, "partial");
     let failed = count_documents(conn, task_id, "failed");
-    let message = format!("任务已取消，成功 {} 个，部分 {} 个，失败 {} 个", success, partial, failed);
+    let skipped = count_documents(conn, task_id, "skipped");
+    let message = format!("任务已取消，成功 {} 个，部分 {} 个，失败 {} 个，跳过 {} 个", success, partial, failed, skipped);
     conn.execute(
-        "UPDATE conversion_tasks SET status = 'cancelled', success = ?2, partial = ?3, failed = ?4, message = ?5, error = '', ended_at = ?6, updated_at = ?6 WHERE id = ?1",
-        rusqlite::params![task_id, success, partial, failed, message, now],
+        "UPDATE conversion_tasks SET status = 'cancelled', success = ?2, partial = ?3, failed = ?4, skipped = ?5, message = ?6, error = '', ended_at = ?7, updated_at = ?7 WHERE id = ?1",
+        rusqlite::params![task_id, success, partial, failed, skipped, message, now],
     )?;
     Ok(())
 }
@@ -487,14 +495,15 @@ async fn run_convert_task(app: &AppHandle, task_id: i64) {
     let mut success = prepared.success;
     let mut partial = prepared.partial;
     let mut failed = prepared.failed;
-    let mut done = (success + partial + failed) as usize;
+    let mut skipped = prepared.skipped;
+    let mut done = (success + partial + failed + skipped) as usize;
 
     if task.task_type == "download" {
         run_download_task(app, task_id, completed_documents, success, partial, failed).await;
         return;
     }
     if task.task_type == engine::LOCAL_CONVERT_TASK_TYPE {
-        run_local_convert_task(app, task_id, completed_documents, success, partial, failed).await;
+        run_local_convert_task(app, task_id, completed_documents, success, partial, failed, skipped).await;
         return;
     }
     if task.task_type != "convert" {
@@ -568,12 +577,19 @@ async fn run_convert_task(app: &AppHandle, task_id: i64) {
         let (document_id, result) = joined.unwrap_or_else(|error| (None, Err((String::new(), error.to_string()))));
         match result {
             Ok(value) => {
-                if value.get("status").and_then(|status| status.as_str()) == Some("partial") {
-                    partial += 1;
-                    finish_task_document(app, document_id, "partial", None);
-                } else {
-                    success += 1;
-                    finish_task_document(app, document_id, "success", None);
+                match value.get("status").and_then(|status| status.as_str()) {
+                    Some("partial") => {
+                        partial += 1;
+                        finish_task_document(app, document_id, "partial", None);
+                    }
+                    Some("skipped") => {
+                        skipped += 1;
+                        finish_task_document(app, document_id, "skipped", None);
+                    }
+                    _ => {
+                        success += 1;
+                        finish_task_document(app, document_id, "success", None);
+                    }
                 }
             }
             Err((_, err)) if err == engine::TASK_CANCELLED => {
@@ -592,8 +608,8 @@ async fn run_convert_task(app: &AppHandle, task_id: i64) {
         let message = format!("已完成 {} / {} 个文档", done, total);
         let _ = with_db(app, |conn| {
             conn.execute(
-                "UPDATE conversion_tasks SET success = ?2, partial = ?3, failed = ?4, message = ?5, updated_at = ?6 WHERE id = ?1",
-                rusqlite::params![task_id, success, partial, failed, message, now_string()],
+                "UPDATE conversion_tasks SET success = ?2, partial = ?3, failed = ?4, skipped = ?5, message = ?6, updated_at = ?7 WHERE id = ?1",
+                rusqlite::params![task_id, success, partial, failed, skipped, message, now_string()],
             )
         });
     }
@@ -605,11 +621,11 @@ async fn run_convert_task(app: &AppHandle, task_id: i64) {
     }
 
     let status = if failed > 0 { "failed" } else { "success" };
-    let message = format!("转换完成，成功 {} 个，部分 {} 个，失败 {} 个", success, partial, failed);
+    let message = format!("转换完成，成功 {} 个，部分 {} 个，失败 {} 个，跳过 {} 个", success, partial, failed, skipped);
     let _ = with_db(app, |conn| {
         conn.execute(
-            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, message = ?6, error = ?7, ended_at = ?8, updated_at = ?9 WHERE id = ?1",
-            rusqlite::params![task_id, status, success, partial, failed, message, first_error, now_string(), now_string()],
+            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, skipped = ?6, message = ?7, error = ?8, ended_at = ?9, updated_at = ?9 WHERE id = ?1",
+            rusqlite::params![task_id, status, success, partial, failed, skipped, message, first_error, now_string(), now_string()],
         )
     });
     app.state::<AppState>().clear_cancel(task_id);
@@ -622,6 +638,7 @@ async fn run_local_convert_task(
     mut success: i64,
     mut partial: i64,
     mut failed: i64,
+    mut skipped: i64,
 ) {
     let cleanup_dir = local_task_dir(app, task_id);
     struct CleanupGuard {
@@ -726,19 +743,26 @@ async fn run_local_convert_task(
         });
     }
 
-    let mut done = (success + partial + failed) as usize;
+    let mut done = (success + partial + failed + skipped) as usize;
     let mut cancelled_docs = 0usize;
     let mut first_error = String::new();
     while let Some(joined) = set.join_next().await {
         let (document_id, result) = joined.unwrap_or_else(|error| (None, Err((String::new(), error.to_string()))));
         match result {
             Ok(value) => {
-                if value.get("status").and_then(|status| status.as_str()) == Some("partial") {
-                    partial += 1;
-                    finish_task_document(app, document_id, "partial", None);
-                } else {
-                    success += 1;
-                    finish_task_document(app, document_id, "success", None);
+                match value.get("status").and_then(|status| status.as_str()) {
+                    Some("partial") => {
+                        partial += 1;
+                        finish_task_document(app, document_id, "partial", None);
+                    }
+                    Some("skipped") => {
+                        skipped += 1;
+                        finish_task_document(app, document_id, "skipped", None);
+                    }
+                    _ => {
+                        success += 1;
+                        finish_task_document(app, document_id, "success", None);
+                    }
                 }
             }
             Err((_, err)) if err == engine::TASK_CANCELLED => {
@@ -757,8 +781,8 @@ async fn run_local_convert_task(
         let message = format!("已完成 {} / {} 个文档", done, total_documents);
         let _ = with_db(app, |conn| {
             conn.execute(
-                "UPDATE conversion_tasks SET success = ?2, partial = ?3, failed = ?4, message = ?5, updated_at = ?6 WHERE id = ?1",
-                rusqlite::params![task_id, success, partial, failed, message, now_string()],
+                "UPDATE conversion_tasks SET success = ?2, partial = ?3, failed = ?4, skipped = ?5, message = ?6, updated_at = ?7 WHERE id = ?1",
+                rusqlite::params![task_id, success, partial, failed, skipped, message, now_string()],
             )
         });
     }
@@ -770,11 +794,11 @@ async fn run_local_convert_task(
     }
 
     let status = if failed > 0 { "failed" } else { "success" };
-    let message = format!("本地图片上传完成，成功 {} 个，部分 {} 个，失败 {} 个", success, partial, failed);
+    let message = format!("本地图片上传完成，成功 {} 个，部分 {} 个，失败 {} 个，跳过 {} 个", success, partial, failed, skipped);
     let _ = with_db(app, |conn| {
         conn.execute(
-            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, message = ?6, error = ?7, ended_at = ?8, updated_at = ?9 WHERE id = ?1",
-            rusqlite::params![task_id, status, success, partial, failed, message, first_error, now_string(), now_string()],
+            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, skipped = ?6, message = ?7, error = ?8, ended_at = ?9, updated_at = ?9 WHERE id = ?1",
+            rusqlite::params![task_id, status, success, partial, failed, skipped, message, first_error, now_string(), now_string()],
         )
     });
     app.state::<AppState>().clear_cancel(task_id);
@@ -1085,6 +1109,7 @@ mod tests {
                 success INTEGER NOT NULL,
                 partial INTEGER NOT NULL DEFAULT 0,
                 failed INTEGER NOT NULL,
+                skipped INTEGER NOT NULL DEFAULT 0,
                 message TEXT NOT NULL,
                 error TEXT NOT NULL,
                 ended_at TEXT,

@@ -47,6 +47,7 @@ type LocalUploadWorkspaceDeps = {
     success?: number;
     partial?: number;
     failed?: number;
+    skipped?: number;
     documents?: TaskDocumentProgress[];
     taskId?: number;
     taskKind?: TaskKind;
@@ -62,7 +63,7 @@ function taskFinished(task: ConversionTask) {
 }
 
 function taskProgressValue(task: ConversionTask) {
-  return Math.min(task.success + task.partial + task.failed, task.total);
+  return Math.min(task.success + task.partial + task.failed + task.skipped, task.total);
 }
 
 function waitForNextPoll(ms: number) {
@@ -137,7 +138,7 @@ export function useWorkspaceLocalUpload({
     localImageFilter.value = filter;
   }
   function localStatusLabel(status: LocalDocument['status']) {
-    return { ready: t('msg.local.statusReady'), analyzed: t('msg.local.statusAnalyzed'), success: t('msg.local.statusUploaded'), partial: t('msg.local.statusPartial'), failed: t('msg.statusFailed') }[status];
+    return { ready: t('msg.local.statusReady'), analyzed: t('msg.local.statusAnalyzed'), success: t('msg.local.statusUploaded'), partial: t('msg.local.statusPartial'), skipped: t('msg.local.statusSkipped'), failed: t('msg.statusFailed') }[status];
   }
   function readPersistedLocalUploadWorkspace() {
     try {
@@ -353,6 +354,7 @@ export function useWorkspaceLocalUpload({
       success: task.success,
       partial: task.partial,
       failed: task.failed,
+      skipped: task.skipped,
       message: localizeBackendText(task.message) || t('msg.local.taskRunning'),
       documents,
     });
@@ -379,7 +381,7 @@ export function useWorkspaceLocalUpload({
         document.details = [];
         continue;
       }
-      document.status = record.status === 'success' ? 'success' : record.status === 'partial' ? 'partial' : 'failed';
+      document.status = record.status === 'success' ? 'success' : record.status === 'partial' ? 'partial' : record.status === 'skipped' ? 'skipped' : 'failed';
       document.convertedContent = record.converted_content || '';
       document.changed = record.image_count || 0;
       document.error = record.error_message || '';
@@ -408,7 +410,7 @@ export function useWorkspaceLocalUpload({
             status: 'interrupted',
             message,
             detail: t('msg.taskInterruptedHint'),
-            current: data.task.success + data.task.partial + data.task.failed,
+            current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
             resumable: data.resumable === true,
           });
           showError(message);
@@ -417,7 +419,7 @@ export function useWorkspaceLocalUpload({
           finishTaskProgress({
             status: 'cancelled',
             message: t('msg.taskCancelled'),
-            current: data.task.success + data.task.partial + data.task.failed,
+            current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
           });
           showMessage(t('msg.taskCancelled'));
         } else {
@@ -596,7 +598,7 @@ export function useWorkspaceLocalUpload({
     localTargetConfigId.value = state.targetConfigId || localDefaultTarget.value?.id || 0;
     localDocuments.value = state.localDocuments.map(document => {
       const completed =
-        document.status === 'success' || document.status === 'partial' || document.status === 'failed';
+        document.status === 'success' || document.status === 'partial' || document.status === 'skipped' || document.status === 'failed';
       if (!completed) return document;
       return { ...document, matched: localReferenceSources(document.content).length, missing: [] };
     });
@@ -653,7 +655,7 @@ export function useWorkspaceLocalUpload({
       document.references = references;
       document.matched = matched;
       document.missing = missing;
-      document.status = document.status === 'success' || document.status === 'partial' || document.status === 'failed' ? document.status : 'analyzed';
+      document.status = document.status === 'success' || document.status === 'partial' || document.status === 'skipped' || document.status === 'failed' ? document.status : 'analyzed';
       document.error = '';
     }
   }

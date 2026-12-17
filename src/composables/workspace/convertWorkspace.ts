@@ -23,7 +23,7 @@ function taskFinished(task: ConversionTask) {
 }
 
 function taskProgressValue(task: ConversionTask) {
-  return Math.min(task.success + task.partial + task.failed, task.total);
+  return Math.min(task.success + task.partial + task.failed + task.skipped, task.total);
 }
 
 function waitForNextPoll(ms: number) {
@@ -48,6 +48,7 @@ type ConvertWorkspaceDeps = {
     success?: number;
     partial?: number;
     failed?: number;
+    skipped?: number;
     documents?: TaskDocumentProgress[];
     taskId?: number;
     taskKind?: TaskKind;
@@ -114,7 +115,7 @@ export function useWorkspaceConvert({
   );
 
   function statusLabel(status: BatchFile['status']) {
-    return { ready: t('msg.convert.statusReady'), analyzed: t('msg.convert.statusAnalyzed'), success: t('msg.convert.statusConverted'), partial: t('msg.convert.statusPartial'), failed: t('msg.statusFailed') }[status];
+    return { ready: t('msg.convert.statusReady'), analyzed: t('msg.convert.statusAnalyzed'), success: t('msg.convert.statusConverted'), partial: t('msg.convert.statusPartial'), skipped: t('msg.convert.statusSkipped'), failed: t('msg.statusFailed') }[status];
   }
   function targetConfigLabel(config?: PicbedConfig) {
     return config ? `${config.config_name} · ${typeLabel(config.picbed_type)}` : t('common.pleaseSelect');
@@ -190,6 +191,7 @@ export function useWorkspaceConvert({
       success: task.success,
       partial: task.partial,
       failed: task.failed,
+      skipped: task.skipped,
       message: localizeBackendText(task.message) || t('msg.convert.taskRunning'),
       documents,
     });
@@ -236,7 +238,7 @@ export function useWorkspaceConvert({
         file.details = [];
         continue;
       }
-      file.status = record.status === 'success' ? 'success' : record.status === 'partial' ? 'partial' : 'failed';
+      file.status = record.status === 'success' ? 'success' : record.status === 'partial' ? 'partial' : record.status === 'skipped' ? 'skipped' : 'failed';
       file.convertedContent = record.converted_content || '';
       file.changed = record.image_count || 0;
       file.error = record.error_message || '';
@@ -502,7 +504,7 @@ export function useWorkspaceConvert({
             status: 'interrupted',
             message,
             detail: t('msg.taskInterruptedHint'),
-            current: data.task.success + data.task.partial + data.task.failed,
+            current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
             resumable: data.resumable === true,
           });
           showError(message);
@@ -511,7 +513,7 @@ export function useWorkspaceConvert({
           finishTaskProgress({
             status: 'cancelled',
             message: t('msg.taskCancelled'),
-            current: data.task.success + data.task.partial + data.task.failed,
+            current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
           });
           showMessage(t('msg.taskCancelled'));
         } else {

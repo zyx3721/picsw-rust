@@ -409,7 +409,7 @@ fn fail_task(state: &State<'_, AppState>, task_id: i64, message: &str, error: &s
 
 pub(crate) fn load_task_json(conn: &rusqlite::Connection, task_id: i64) -> Option<Value> {
     conn.query_row(
-        "SELECT id, task_type, status, total, success, partial, failed, message, error, started_at, ended_at, created_at, updated_at FROM conversion_tasks WHERE id = ?1",
+        "SELECT id, task_type, status, total, success, partial, failed, skipped, message, error, started_at, ended_at, created_at, updated_at FROM conversion_tasks WHERE id = ?1",
         [task_id],
         |row| {
             Ok(json!({
@@ -420,12 +420,13 @@ pub(crate) fn load_task_json(conn: &rusqlite::Connection, task_id: i64) -> Optio
                 "success": row.get::<_, i64>(4)?,
                 "partial": row.get::<_, i64>(5)?,
                 "failed": row.get::<_, i64>(6)?,
-                "message": row.get::<_, String>(7)?,
-                "error": row.get::<_, Option<String>>(8)?,
-                "started_at": row.get::<_, Option<String>>(9)?,
-                "ended_at": row.get::<_, Option<String>>(10)?,
-                "created_at": row.get::<_, String>(11)?,
-                "updated_at": row.get::<_, String>(12)?,
+                "skipped": row.get::<_, i64>(7)?,
+                "message": row.get::<_, String>(8)?,
+                "error": row.get::<_, Option<String>>(9)?,
+                "started_at": row.get::<_, Option<String>>(10)?,
+                "ended_at": row.get::<_, Option<String>>(11)?,
+                "created_at": row.get::<_, String>(12)?,
+                "updated_at": row.get::<_, String>(13)?,
             }))
         },
     )
