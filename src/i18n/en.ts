@@ -330,6 +330,8 @@ export const en: Record<keyof typeof zh, string> = {
   'dlg.task.bubbleTitle': 'Task windows',
   'dlg.task.bubbleAria': 'Open task window list',
   'dlg.task.bubbleEmpty': 'No tasks',
+  'dlg.task.bubbleHint': 'Finished tasks stay in the list for review; use "Clear finished" to remove them',
+  'dlg.task.clearFinished': 'Clear finished',
   'dlg.task.kindConvert': 'Batch Convert',
   'dlg.task.kindLocalUpload': 'Local Upload',
   'dlg.task.kindDownload': 'Image Download',

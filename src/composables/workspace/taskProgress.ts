@@ -224,6 +224,20 @@ export function useTaskProgress() {
     }
   }
 
+  function clearFinishedTaskProgress() {
+    for (const [sessionId, session] of Object.entries(taskSessions)) {
+      if (session.state.status === 'running' || session.state.status === 'interrupted') continue;
+      delete taskSessions[sessionId];
+      if (session.state.taskId > 0 && sessionTaskIds.get(session.state.taskId) === sessionId) {
+        sessionTaskIds.delete(session.state.taskId);
+      }
+      if (activeSessionId.value === sessionId) {
+        activeSessionId.value = '';
+        Object.assign(taskProgress, emptyTaskState());
+      }
+    }
+  }
+
   function closeTaskProgress() {
     if (!taskProgress.open || !taskProgress.closable) return;
     const sessionId = activeSessionId.value;
@@ -249,6 +263,7 @@ export function useTaskProgress() {
     minimizeTaskProgress,
     openTaskProgress,
     dismissTaskProgress,
+    clearFinishedTaskProgress,
     closeTaskProgress,
   };
 }

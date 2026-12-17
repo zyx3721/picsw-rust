@@ -3186,6 +3186,14 @@ th {
 }
 .task-progress-actions .task-progress-minimize {
   margin-right: auto;
+  color: #2563eb;
+  border-color: rgba(37, 99, 235, 0.3);
+  background: rgba(37, 99, 235, 0.08);
+}
+.task-progress-actions .task-progress-minimize:hover:not(:disabled) {
+  border-color: #2563eb;
+  background: rgba(37, 99, 235, 0.16);
+  color: #1d4ed8;
 }
 .task-bubble-root {
   position: fixed;
@@ -3257,6 +3265,29 @@ th {
   color: var(--muted);
   font-size: 12px;
 }
+.task-bubble-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.task-bubble-clear {
+  min-height: 28px;
+  padding: 0 8px;
+  color: var(--danger);
+  border-color: transparent;
+  font-size: 11.5px;
+}
+.task-bubble-clear:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.task-bubble-hint {
+  margin: 0;
+  padding: 2px 4px 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
 .task-bubble-panel-head .icon-only {
   width: 28px;
   min-height: 28px;
@@ -3266,6 +3297,7 @@ th {
   display: grid;
   gap: 6px;
   max-height: 260px;
+  padding: 2px;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -3864,6 +3896,11 @@ html.dark .task-progress-doc[data-status='skipped'] .task-progress-doc-status {
   background: rgba(56, 189, 248, 0.14);
   color: #7dd3fc;
   border-color: rgba(56, 189, 248, 0.35);
+}
+html.dark .task-progress-actions .task-progress-minimize {
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.35);
+  background: rgba(59, 130, 246, 0.14);
 }
 html.dark .close-dialog-head {
   background: rgba(248, 113, 113, 0.14);

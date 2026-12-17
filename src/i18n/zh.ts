@@ -328,6 +328,8 @@ export const zh = {
   'dlg.task.bubbleTitle': '任务窗口',
   'dlg.task.bubbleAria': '打开任务窗口列表',
   'dlg.task.bubbleEmpty': '暂无任务',
+  'dlg.task.bubbleHint': '已完成任务会保留在列表中，可点击查看；可用「清空已完成」移除',
+  'dlg.task.clearFinished': '清空已完成',
   'dlg.task.kindConvert': '批量转换',
   'dlg.task.kindLocalUpload': '本地上传',
   'dlg.task.kindDownload': '下载图片',

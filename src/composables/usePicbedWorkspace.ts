@@ -30,6 +30,7 @@ export function usePicbedWorkspace() {
     minimizeTaskProgress,
     openTaskProgress,
     dismissTaskProgress,
+    clearFinishedTaskProgress,
     closeTaskProgress,
   } = useTaskProgress();
 
@@ -476,6 +477,7 @@ export function usePicbedWorkspace() {
     minimizeTaskProgress,
     openTaskProgress,
     dismissTaskProgress,
+    clearFinishedTaskProgress,
     closeTaskProgress,
     resumeTaskProgress,
     cancelTaskProgress,
