@@ -308,6 +308,7 @@ function hideUrlTooltip() {
           <button class="select-option" :class="{ selected: statusFilter === 'success' }" type="button" @click="statusFilter = 'success'; closeFilterDropdowns()">{{ t('records.statusSuccess') }}</button>
           <button class="select-option" :class="{ selected: statusFilter === 'partial' }" type="button" @click="statusFilter = 'partial'; closeFilterDropdowns()">{{ t('records.statusPartial') }}</button>
           <button class="select-option" :class="{ selected: statusFilter === 'failed' }" type="button" @click="statusFilter = 'failed'; closeFilterDropdowns()">{{ t('records.statusFailed') }}</button>
+          <button class="select-option" :class="{ selected: statusFilter === 'skipped' }" type="button" @click="statusFilter = 'skipped'; closeFilterDropdowns()">{{ t('records.statusSkipped') }}</button>
         </div>
       </div>
       <div class="record-filter custom-select" :class="{ open: openFilterDropdown === 'source' }">
