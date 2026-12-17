@@ -144,6 +144,9 @@ export type DownloadDocument = {
   images: MarkdownImage[];
   status: 'ready' | 'analyzed' | 'success' | 'partial' | 'failed';
   error: string;
+  sourcePath?: string;
+  relativePath?: string;
+  displayPath?: string;
 };
 
 export type DownloadImageItem = {

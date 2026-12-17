@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { DownloadCloud, FileSearch, FolderOpen, Trash2, UploadCloud } from 'lucide-vue-next';
+import { ChevronDown, ChevronUp, DownloadCloud, FileSearch, FolderOpen, Search, Trash2, UploadCloud, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
+import { useQueueSearch } from '../../composables/workspace/queueSearch';
 import type { DownloadDocument } from '../../composables/workspace/types';
 import { t } from '../../i18n';
 import { localizeError } from '../../i18n/errorText';
@@ -20,12 +21,15 @@ const {
   downloadSkippedCount,
   downloadFilter,
   downloadFilteredItems,
+  pendingDownloadFolder,
   canDownloadBatch,
   downloadStatusLabel,
   setDownloadFilter,
   typeLabel,
   handleDownloadDocumentFiles,
   handleDownloadDocumentDrop,
+  chooseDownloadDocumentFolder,
+  confirmDownloadFolderScope,
   removeDownloadDocument,
   clearDownloadDocuments,
   selectDownloadDir,
@@ -34,6 +38,26 @@ const {
 } = useWorkspaceContext();
 
 const clearConfirmOpen = ref(false);
+const {
+  queueSearch,
+  queueStatusFilter,
+  queueStatusDropdownOpen,
+  queueStatusOptions,
+  queueStatusFilterLabel,
+  filteredQueueItems,
+  currentMatchIndex,
+  normalizedQueueQuery,
+  queueMatchIds,
+  currentMatchId,
+  filenameSegments,
+  setQueueListRef,
+  setQueueRowRef,
+  stepQueueMatch,
+  clearQueueSearch,
+  toggleQueueStatusDropdown,
+  selectQueueStatusFilter,
+  clearQueueStatusFilter,
+} = useQueueSearch(downloadDocuments);
 const downloadListSummary = computed(() => {
   let images = 0;
   let duplicates = 0;
@@ -60,6 +84,10 @@ function confirmClearDocuments() {
   clearConfirmOpen.value = false;
   clearDownloadDocuments();
 }
+
+function closeDownloadFolderScope() {
+  pendingDownloadFolder.value = null;
+}
 </script>
 
 <template>
@@ -70,36 +98,137 @@ function confirmClearDocuments() {
         <p class="section-kicker">Remote</p>
         <h2>{{ t('download.docTitle') }}</h2>
       </div>
-      <label
-        class="upload-control"
-        :class="{ dragging: downloadDragActive }"
-        @dragenter.prevent="downloadDragActive = true"
-        @dragover.prevent="downloadDragActive = true"
-        @dragleave.prevent="downloadDragActive = false"
-        @drop.prevent="handleDownloadDocumentDrop"
-        ><UploadCloud :size="18" /><span>{{ t('convert.uploadHint') }}</span
-        ><input type="file" multiple accept=".md,text/markdown" @change="handleDownloadDocumentFiles"
-      /></label>
+      <div class="upload-actions">
+        <button
+          class="upload-control folder-control"
+          type="button"
+          :disabled="loading"
+          @click="chooseDownloadDocumentFolder"
+        >
+          <FolderOpen :size="18" /><span>{{ t('convert.chooseFolder') }}</span>
+        </button>
+        <label
+          class="upload-control"
+          :class="{ dragging: downloadDragActive }"
+          @dragenter.prevent="downloadDragActive = true"
+          @dragover.prevent="downloadDragActive = true"
+          @dragleave.prevent="downloadDragActive = false"
+          @drop.prevent="handleDownloadDocumentDrop"
+          ><UploadCloud :size="18" /><span>{{ t('convert.uploadHint') }}</span
+          ><input type="file" multiple accept=".md,text/markdown" @change="handleDownloadDocumentFiles"
+        /></label>
+      </div>
     </div>
     <div v-if="downloadDocuments.length" class="batch-list-head">
       <span>{{ downloadListSummary }}</span>
-      <AppTooltip :label="t('convert.clearAll')" wrap center>
-        <button
-          class="ghost danger-text queue-clear-button"
-          type="button"
-          :disabled="loading || downloadActive"
-          :aria-label="t('convert.clearAll')"
-          @click="clearConfirmOpen = true"
+      <div class="batch-list-tools">
+        <div class="record-filter status-filter custom-select queue-status-filter" :class="{ open: queueStatusDropdownOpen }">
+          <button
+            class="select-trigger"
+            :class="{ 'has-clear': queueStatusFilter }"
+            type="button"
+            :aria-expanded="queueStatusDropdownOpen"
+            :aria-label="t('queue.statusFilterAria')"
+            @click="toggleQueueStatusDropdown"
+          >
+            <span :class="{ placeholder: !queueStatusFilter }">{{ queueStatusFilterLabel }}</span>
+            <ChevronDown v-if="!queueStatusFilter" :size="16" class="select-chevron" />
+          </button>
+          <button v-if="queueStatusFilter" class="record-filter-clear" type="button" :aria-label="t('queue.clearFilter')" @click="clearQueueStatusFilter">
+            <X :size="14" />
+          </button>
+          <div v-if="queueStatusDropdownOpen" class="select-menu">
+            <button
+              v-for="option in queueStatusOptions"
+              :key="option.value"
+              class="select-option"
+              :class="{ selected: queueStatusFilter === option.value }"
+              type="button"
+              @click="selectQueueStatusFilter(option.value)"
+            >{{ option.label }}</button>
+          </div>
+        </div>
+        <div
+          class="queue-search"
+          role="search"
+          @keydown.up.prevent="stepQueueMatch(-1)"
+          @keydown.down.prevent="stepQueueMatch(1)"
         >
-          <Trash2 :size="15" />
-        </button>
-      </AppTooltip>
+          <Search :size="15" />
+          <input
+            v-model="queueSearch"
+            type="search"
+            :placeholder="t('convert.searchPlaceholder')"
+            :aria-label="t('convert.searchPlaceholder')"
+          />
+          <span v-if="normalizedQueueQuery && queueMatchIds.length" class="queue-search-count">
+            {{ t('convert.searchMatchCount', { current: currentMatchIndex + 1, total: queueMatchIds.length }) }}
+          </span>
+          <AppTooltip :label="t('convert.searchPrev')" wrap center>
+            <button
+              class="queue-search-nav"
+              type="button"
+              :disabled="!queueMatchIds.length"
+              :aria-label="t('convert.searchPrev')"
+              @click="stepQueueMatch(-1)"
+            >
+              <ChevronUp :size="15" />
+            </button>
+          </AppTooltip>
+          <AppTooltip :label="t('convert.searchNext')" wrap center>
+            <button
+              class="queue-search-nav"
+              type="button"
+              :disabled="!queueMatchIds.length"
+              :aria-label="t('convert.searchNext')"
+              @click="stepQueueMatch(1)"
+            >
+              <ChevronDown :size="15" />
+            </button>
+          </AppTooltip>
+          <AppTooltip v-if="queueSearch" :label="t('convert.searchClear')" wrap center>
+            <button
+              class="queue-search-clear"
+              type="button"
+              :aria-label="t('convert.searchClear')"
+              @click="clearQueueSearch"
+            >
+              <X :size="14" />
+            </button>
+          </AppTooltip>
+        </div>
+        <AppTooltip :label="t('convert.clearAll')" wrap center>
+          <button
+            class="ghost danger-text queue-clear-button"
+            type="button"
+            :disabled="loading || downloadActive"
+            :aria-label="t('convert.clearAll')"
+            @click="clearConfirmOpen = true"
+          >
+            <Trash2 :size="15" />
+          </button>
+        </AppTooltip>
+      </div>
     </div>
-    <div class="batch-list local-list">
-      <div v-for="item in downloadDocuments" :key="item.id" class="batch-row" :data-status="item.status">
+    <div :ref="setQueueListRef" class="batch-list local-list">
+      <div
+        v-for="item in filteredQueueItems"
+        :key="item.id"
+        :ref="element => setQueueRowRef(item.id, element)"
+        class="batch-row"
+        :class="{ 'queue-search-current': item.id === currentMatchId }"
+        :data-status="item.status"
+      >
         <div class="row-info">
-          <strong>{{ item.filename }}</strong
-          ><span>{{ downloadStatusLabel(item.status) }} · {{ remoteImagesLabel(item) }}</span
+          <strong><template v-for="(segment, index) in filenameSegments(item.filename)" :key="index"><mark v-if="segment.matched" class="queue-search-hit" :class="{ current: item.id === currentMatchId }">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></strong>
+          <AppTooltip
+            v-if="item.displayPath && item.displayPath !== item.filename"
+            :label="item.sourcePath || item.displayPath"
+            wrap
+          >
+            <small class="batch-source-path">{{ item.displayPath }}</small>
+          </AppTooltip>
+          <span>{{ downloadStatusLabel(item.status) }} · {{ remoteImagesLabel(item) }}</span
           ><AppTooltip v-if="item.error" :label="localizeError(item.error)" wrap>
             <small class="error-tip-text">{{ localizeError(item.error) }}</small>
           </AppTooltip>
@@ -111,6 +240,7 @@ function confirmClearDocuments() {
         </div>
       </div>
       <p v-if="downloadDocuments.length === 0" class="empty">{{ t('download.docEmpty') }}</p>
+      <p v-else-if="filteredQueueItems.length === 0" class="empty">{{ t('queue.filterEmpty') }}</p>
     </div>
   </div>
   <div class="panel stack">
@@ -218,6 +348,30 @@ function confirmClearDocuments() {
     </div>
   </div>
   <Teleport to="body">
+    <div v-if="pendingDownloadFolder" class="modal-backdrop" role="presentation" @click.self="closeDownloadFolderScope">
+      <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="download-folder-scope-title">
+        <div class="sync-dialog-head">
+          <h2 id="download-folder-scope-title"><FolderOpen :size="20" />{{ t('convert.folderScopeTitle') }}</h2>
+        </div>
+        <div class="dialog-copy">
+          <p>{{ t('convert.folderScopeDesc', { name: pendingDownloadFolder.name }) }}</p>
+          <AppTooltip :label="pendingDownloadFolder.path" wrap>
+            <small class="dialog-path">{{ pendingDownloadFolder.path }}</small>
+          </AppTooltip>
+        </div>
+        <div class="dialog-actions">
+          <button class="ghost" type="button" :disabled="loading" @click="closeDownloadFolderScope">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="secondary" type="button" :disabled="loading" @click="confirmDownloadFolderScope(false)">
+            {{ t('convert.folderCurrentOnly') }}
+          </button>
+          <button class="primary" type="button" :disabled="loading" @click="confirmDownloadFolderScope(true)">
+            <FolderOpen :size="17" />{{ t('convert.folderRecursive') }}
+          </button>
+        </div>
+      </section>
+    </div>
     <div v-if="clearConfirmOpen" class="modal-backdrop" role="presentation" @click.self="clearConfirmOpen = false">
       <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="clear-download-title">
         <div class="dialog-head">

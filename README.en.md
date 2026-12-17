@@ -87,6 +87,8 @@ Your documents, conversion history and image-host credentials stay on your own d
   - The Refresh button reloads the list and reports the current total.
 - **Image download**
   - Upload a Markdown containing remote images: all URLs are detected, labeled by host type, and can be batch-downloaded to a directory of your choice.
+  - "Choose Folder" imports Markdown documents from the current folder or recursively from subfolders; folder-imported documents keep their relative paths.
+  - The document list has a status filter dropdown and fixed-width filename search box for Pending / Success / Partially done / Failed filtering, live match highlighting, and arrow-key / button navigation.
   - Documents can be cleared at once; the image / success / failed / skipped counters are clickable filters, and the download dialog shows per-document image progress.
   - The document card shows the remote image total and notes the duplicate count, and the list header sums the document count, total remote images and duplicates.
   - When a file with the same name already exists, the download is skipped instead of overwriting or adding a numeric suffix, and the skipped count is reported.

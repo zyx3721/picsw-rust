@@ -8,6 +8,7 @@ import type {
   DownloadImageItem,
   DownloadTaskImage,
   MarkdownImage,
+  ScannedMarkdown,
   TaskDocumentProgress,
   TaskKind,
   TaskProgressStatus,
@@ -98,6 +99,7 @@ export function useWorkspaceDownload({
   const downloadTargetDir = ref('');
   const downloadActive = ref(false);
   const downloadFilter = ref<DownloadImageFilter>('all');
+  const pendingDownloadFolder = ref<{ path: string; name: string } | null>(null);
   let activeDownloadTaskId = 0;
   let downloadPollVersion = 0;
 
@@ -185,6 +187,93 @@ export function useWorkspaceDownload({
 
   function clearPersistedDownloadWorkspace() {
     localStorage.removeItem(DOWNLOAD_WORKSPACE_STORAGE_KEY);
+  }
+
+  function folderDisplayName(path: string) {
+    const normalized = path.replace(/[\\/]+$/, '');
+    const parts = normalized.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] || normalized;
+  }
+
+  function addScannedDownloadDocuments(docs: ScannedMarkdown[], rootName: string) {
+    const existingNames = new Set(downloadDocuments.value.map(document => document.filename.trim().toLowerCase()));
+    const existingPaths = new Set(
+      downloadDocuments.value.map(document => (document.sourcePath || '').trim()).filter(Boolean)
+    );
+    const added: DownloadDocument[] = [];
+    let skipped = 0;
+    for (const doc of docs) {
+      const sourcePath = (doc.path || '').trim();
+      const relativePath = (doc.relativePath || doc.filename || 'document.md').replace(/\\/g, '/');
+      const filename = doc.filename || relativePath.split('/').pop() || 'document.md';
+      const key = filename.trim().toLowerCase();
+      if (!sourcePath || existingPaths.has(sourcePath) || existingNames.has(key)) {
+        skipped += 1;
+        continue;
+      }
+      existingPaths.add(sourcePath);
+      existingNames.add(key);
+      added.push({
+        id: `folder-${createClientId()}`,
+        filename,
+        content: doc.content || '',
+        images: [],
+        status: 'ready',
+        error: '',
+        sourcePath,
+        relativePath,
+        displayPath: rootName ? `${rootName}/${relativePath}` : relativePath,
+      });
+    }
+    if (added.length) downloadDocuments.value = [...downloadDocuments.value, ...added];
+    if (added.length) persistDownloadWorkspace();
+    return { added: added.length, skipped };
+  }
+
+  async function chooseDownloadDocumentFolder() {
+    try {
+      const directory = await open({ directory: true, multiple: false, title: t('convert.chooseFolder') });
+      if (typeof directory !== 'string' || !directory) return;
+      pendingDownloadFolder.value = { path: directory, name: folderDisplayName(directory) };
+    } catch (error) {
+      showError(error instanceof Error ? error.message : t('msg.convert.folderScanFailed'));
+    }
+  }
+
+  async function confirmDownloadFolderScope(recursive: boolean) {
+    const folder = pendingDownloadFolder.value;
+    if (!folder) return;
+    pendingDownloadFolder.value = null;
+    loading.value = true;
+    try {
+      const data = await request<{
+        rootName?: string;
+        documents?: ScannedMarkdown[];
+        truncated?: boolean;
+        skipped?: number;
+      }>('/api/files/scan-markdown', {
+        method: 'POST',
+        body: JSON.stringify({ path: folder.path, recursive }),
+      });
+      const documents = (data.documents || []).map(document => ({
+        ...document,
+        relativePath: document.relativePath || document.filename,
+      }));
+      if (!documents.length) {
+        showMessage(t('msg.convert.folderEmpty'));
+        return;
+      }
+      const result = addScannedDownloadDocuments(documents, data.rootName || folder.name);
+      const skipped = result.skipped + (data.skipped || 0);
+      if (result.added) await analyzeDownloadDocuments();
+      if (skipped > 0) showMessage(t('msg.convert.folderAddedSkipped', { added: result.added, skipped }));
+      else if (data.truncated) showMessage(t('msg.convert.folderTruncated', { count: result.added }));
+      else showMessage(t('msg.convert.folderAdded', { count: result.added }));
+    } catch (error) {
+      showError(error instanceof Error ? error.message : t('msg.convert.folderScanFailed'));
+    } finally {
+      loading.value = false;
+    }
   }
 
   function rebuildItems() {
@@ -598,11 +687,14 @@ export function useWorkspaceDownload({
     downloadSkippedCount,
     downloadFilter,
     downloadFilteredItems,
+    pendingDownloadFolder,
     canDownloadBatch,
     downloadStatusLabel,
     setDownloadFilter,
     handleDownloadDocumentFiles,
     handleDownloadDocumentDrop,
+    chooseDownloadDocumentFolder,
+    confirmDownloadFolderScope,
     removeDownloadDocument,
     clearDownloadDocuments,
     selectDownloadDir,
