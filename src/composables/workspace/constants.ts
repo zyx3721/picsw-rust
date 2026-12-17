@@ -1,6 +1,6 @@
 import type { PicbedTypeDef } from './types';
 
-export const defaultFilenameFormat = '{y}/{m}/{d}/{origin}{ext}';
+export const defaultFilenameFormat = '{y}/{m}/{d}/{doc}/{origin}{ext}';
 
 export const fallbackTypes: PicbedTypeDef[] = [
   {

@@ -14,7 +14,7 @@ use serde_json::Value;
 use sha1::{Digest as Sha1Digest, Sha1};
 use std::time::Duration;
 
-pub const DEFAULT_FILENAME_FORMAT: &str = "{y}/{m}/{d}/{origin}{ext}";
+pub const DEFAULT_FILENAME_FORMAT: &str = "{y}/{m}/{d}/{doc}/{origin}{ext}";
 
 const MAX_IMAGE_SIZE: usize = 20 << 20;
 

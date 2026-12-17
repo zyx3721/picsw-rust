@@ -2,7 +2,7 @@ use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 use std::cell::RefCell;
 
-pub static DEFAULT_FILENAME_FORMAT: &str = "{y}/{m}/{d}/{origin}{ext}";
+pub static DEFAULT_FILENAME_FORMAT: &str = "{y}/{m}/{d}/{doc}/{origin}{ext}";
 
 static IMAGE_PATTERN: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r#"!\[([^\]]*)\]\(([^\s)]+)(?:\s+"[^"]*")?\)|<img[^>]+src=["']([^"']+)["'][^>]*>"#)
