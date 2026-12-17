@@ -51,8 +51,8 @@ Your documents, conversion history and image-host credentials stay on your own d
 - **Document conversion**
   - Upload Markdown documents to detect image URLs and their hosts, pick a target host, and batch-convert in one click to generate new documents for download.
   - A new "Choose Folder" entry imports `.md` files from the current folder only or recursively from subfolders, with no limit on the number of documents.
-  - Importing the same path again is skipped; documents with the same filename in different subfolders are kept and show their relative paths; queue items can be removed one by one or cleared all at once, and the queue cannot be edited while a task is running.
-  - A filename search box sits to the left of "Clear All" above the queue, with real-time matching, highlighting and positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top.
+  - Importing the same path again is skipped; documents with the same filename in different subfolders are kept and show their relative paths; queue items can be removed one by one or cleared all at once (icon-only button with centered tooltip), and the queue cannot be edited while a task is running.
+  - A status filter dropdown and fixed-width filename search box sit to the left of "Clear All" above the queue; filter by Pending / Success / Partially done / Failed, with real-time search matching, highlighting and positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top.
   - After conversion you can preview or download documents individually, or use "Download All Results" to export them with their relative folder structure.
   - Documents imported from a folder have an "Open File Location" button that reveals the original file in the system file manager.
   - "Replace All" below it writes the converted results back to documents imported from a folder; files added by file picker, drag-and-drop or paste have no source path and are skipped with a notice.
@@ -64,7 +64,7 @@ Your documents, conversion history and image-host credentials stay on your own d
 - **Local upload**
   - Detects local image references (relative paths, absolute paths, `<img>` tags), uploads them to the target host and replaces them with remote URLs automatically.
   - The document list and local image sources can be cleared at once; the image / matched / missing counters are clickable filters, with unmatched references listed separately.
-  - The document list supports real-time filename search with highlighted matches and automatic positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top, matching the batch conversion queue.
+  - The document list supports real-time filename search and status filtering (Pending / Success / Partially done / Failed) with highlighted matches and automatic positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top, matching the batch conversion queue; the clear button is icon-only with a centered tooltip.
   - Duplicate document filenames and duplicate image files are skipped, identical image content is uploaded only once per task, the document card notes the duplicate count after the unique reference count, and the list header sums the document count, total local references and duplicates.
   - "Choose Folder" asks whether to search subfolders recursively and records the original and relative paths for documents imported from a folder; files added by picker or drag-and-drop do not record a path.
   - Folder-imported document cards show the relative path and an "Open File Location" button; uploaded or dragged documents keep no such button.
@@ -76,10 +76,13 @@ Your documents, conversion history and image-host credentials stay on your own d
   - Batch conversion, local upload and image download all run as persisted tasks consumed by a background worker, with document-level concurrency (3) inside each task; GitHub/Gitee uploads to the same repository branch are serialized.
   - Queued tasks resume automatically after an app restart; interrupted tasks can be resumed from the progress dialog (only unfinished work is retried) or cancelled, including while running; interrupted dialogs have no Close button and require Resume or Cancel.
   - Progress is visible at any time, including per-document image progress bars for all three task types; switching tabs keeps each workspace's documents, images and results intact.
+  - Task progress dialog and bottom-right task list titles/details update live when switching between Chinese and English; the dialog is 680px wide so the four stat cards stay on one row, and task list titles use a 14px font size.
   - Task windows can be minimized with the bottom-left button into a bubble that stays in the bottom-right corner; when there are no tasks, clicking it shows an empty state. The badge shows the number of active tasks, and clicking a task restores its window; finished tasks stay in the list for review and can be cleared in one action.
 - **Filename formatting** — Object paths support `{y}`, `{m}`, `{d}`, `{doc}`, `{hash}`, `{random}`, `{rand:N}`, `{timestamp}` and more, for date folders, document folders, content hashes or custom templates.
 - **Host configuration** — Add, edit, copy, delete and test host configurations, with a default host; copying fills the form with the saved values and names it "original - Copy", and saving creates a new config; secrets are stored encrypted and masked in the UI.
-- **Conversion history** — Records source/target hosts, status and image counts for every conversion, with success / partially done / failed status filters, batch deletion, search and time-range filters, one-click filter clearing, plus per-image replacement details; the Refresh button reloads the list and reports the current total.
+- **Conversion history** — Records source/target hosts, status and image counts for every conversion, with success / partially done / failed / skipped status filters, batch deletion, search and time-range filters, one-click filter clearing, plus per-image replacement details.
+  - Table columns adapt to the current language and content with single-line headers and status badges; long filenames truncate with an ellipsis and show a full-name tooltip, and timestamps use `YYYY/MM/DD HH:mm:ss` consistently.
+  - The Refresh button reloads the list and reports the current total.
 - **Image download**
   - Upload a Markdown containing remote images: all URLs are detected, labeled by host type, and can be batch-downloaded to a directory of your choice.
   - Documents can be cleared at once; the image / success / failed / skipped counters are clickable filters, and the download dialog shows per-document image progress.
@@ -102,7 +105,7 @@ Your documents, conversion history and image-host credentials stay on your own d
   - A "When closing the window" row chooses the close behavior (ask each time / minimize to tray / quit), and the remember-my-choice checkbox in the close dialog writes to that same setting.
   - Minimizing to tray keeps tasks running in the background; an open task window is first tucked into the bottom-right bubble, so restoring the app does not pop it up again. Quitting interrupts running tasks, which are shown as interrupted after a restart.
 - **Light & dark theme** — Toggle between light and dark themes with the top-right button; the icon follows the current theme and the preference is remembered across launches. The light theme keeps the classic look, while the dark theme covers every tab, dialog, table and tooltip.
-- **Chinese & English UI** — Switch between 中文 and English from the top-right button; the preference is remembered. UI copy, picbed type and config field names, operation messages, task status, the window title and dialogs all follow the selected language; user-facing backend errors are translated through fixed phrase mappings, while external service text stays as-is.
+- **Chinese & English UI** — Switch between 中文 and English from the top-right button; the preference is remembered. UI copy, picbed type and config field names, operation messages, task status, task progress window and task list titles, the window title and dialogs all switch live with the selected language; user-facing backend errors are translated through fixed phrase mappings, while external service text stays as-is.
 - **Single instance** — Launching the app again while it is already running silently exits the second instance — no window, no focus stealing.
 - **GitHub acceleration** — Optionally download GitHub images through gh-proxy-style mirrors for better batch success rates.
 
@@ -367,6 +370,7 @@ picsw-rust/
 | v2.1.2 | 2026-12-17 | [verchanglog/v2.1.2.md](verchanglog/v2.1.2.md) |
 | v2.1.3 | 2026-12-17 | [verchanglog/v2.1.3.md](verchanglog/v2.1.3.md) |
 | v2.2.0 | 2026-12-18 | [verchanglog/v2.2.0.md](verchanglog/v2.2.0.md) |
+| v2.3.0 | 2026-12-18 | [verchanglog/v2.3.0.md](verchanglog/v2.3.0.md) |
 
 Build artifacts and release notes for each version are available on the [GitHub Releases](https://github.com/zyx3721/picsw-rust/releases) page.
 
