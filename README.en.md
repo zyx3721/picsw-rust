@@ -69,7 +69,7 @@ Your documents, conversion history and image-host credentials stay on your own d
   - Completed uploads keep their status, match counts and downloadable results after a restart, while the local image files themselves are not persisted.
 - **Task queue**
   - Batch conversion, local upload and image download all run as persisted tasks consumed by a background worker, with document-level concurrency (3) inside each task; GitHub/Gitee uploads to the same repository branch are serialized.
-  - Queued tasks resume automatically after an app restart; interrupted tasks can be resumed from the progress dialog (only unfinished work is retried) or cancelled, including while running.
+  - Queued tasks resume automatically after an app restart; interrupted tasks can be resumed from the progress dialog (only unfinished work is retried) or cancelled, including while running; interrupted dialogs have no Close button and require Resume or Cancel.
   - Progress is visible at any time, including per-document image progress bars for all three task types; switching tabs keeps each workspace's documents, images and results intact.
   - Task windows can be minimized with the bottom-left button into a bubble that stays in the bottom-right corner; when there are no tasks, clicking it shows an empty state. The badge shows the number of active tasks, and clicking a task restores its window; finished tasks stay in the list for review and can be cleared in one action.
 - **Filename formatting** — Object paths support `{y}`, `{m}`, `{d}`, `{doc}`, `{hash}`, `{random}`, `{rand:N}`, `{timestamp}` and more, for date folders, document folders, content hashes or custom templates.

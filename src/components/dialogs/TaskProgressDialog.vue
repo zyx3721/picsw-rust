@@ -16,6 +16,7 @@ const progressPercent = computed(() => {
   return Math.min(100, Math.round((taskProgress.current / taskProgress.total) * 100));
 });
 const isRunning = computed(() => taskProgress.status === 'running');
+const showCloseButton = computed(() => !isRunning.value && taskProgress.status !== 'interrupted');
 const supportsTaskActions = computed(
   () => taskProgress.taskKind === 'convert' || taskProgress.taskKind === 'localUpload' || taskProgress.taskKind === 'download'
 );
@@ -195,7 +196,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
             {{ cancelLabel }}
           </button>
         </template>
-        <button v-if="!isRunning" class="primary" type="button" @click="closeTaskProgress">{{ t('common.close') }}</button>
+        <button v-if="showCloseButton" class="primary" type="button" @click="closeTaskProgress">{{ t('common.close') }}</button>
       </div>
     </section>
   </div>
