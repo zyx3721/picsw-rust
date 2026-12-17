@@ -231,12 +231,8 @@ function closeLocalReplaceConfirm() {
             :placeholder="t('convert.searchPlaceholder')"
             :aria-label="t('convert.searchPlaceholder')"
           />
-          <span v-if="normalizedQueueQuery" class="queue-search-count" :class="{ 'no-match': !queueMatchIds.length }">
-            {{
-              queueMatchIds.length
-                ? t('convert.searchMatchCount', { current: currentMatchIndex + 1, total: queueMatchIds.length })
-                : t('convert.searchNoMatch')
-            }}
+          <span v-if="normalizedQueueQuery && queueMatchIds.length" class="queue-search-count">
+            {{ t('convert.searchMatchCount', { current: currentMatchIndex + 1, total: queueMatchIds.length }) }}
           </span>
           <AppTooltip :label="t('convert.searchPrev')" wrap center>
             <button
@@ -271,9 +267,17 @@ function closeLocalReplaceConfirm() {
             </button>
           </AppTooltip>
         </div>
-        <button class="ghost danger-text" type="button" :disabled="loading" @click="clearTarget = 'documents'">
-          <Trash2 :size="15" />{{ t('convert.clearAll') }}
-        </button>
+        <AppTooltip :label="t('convert.clearAll')" wrap center>
+          <button
+            class="ghost danger-text queue-clear-button"
+            type="button"
+            :disabled="loading"
+            :aria-label="t('convert.clearAll')"
+            @click="clearTarget = 'documents'"
+          >
+            <Trash2 :size="15" />
+          </button>
+        </AppTooltip>
       </div>
     </div>
     <div :ref="setQueueListRef" class="batch-list local-list">
@@ -406,9 +410,17 @@ function closeLocalReplaceConfirm() {
     </div>
     <div v-if="localImages.length" class="batch-list-head">
       <span>{{ t('local.imageCountLabel', { count: localImages.length }) }}</span>
-      <button class="ghost danger-text" type="button" :disabled="loading" @click="clearTarget = 'images'">
-        <Trash2 :size="15" />{{ t('convert.clearAll') }}
-      </button>
+      <AppTooltip :label="t('convert.clearAll')" wrap center>
+        <button
+          class="ghost danger-text queue-clear-button"
+          type="button"
+          :disabled="loading"
+          :aria-label="t('convert.clearAll')"
+          @click="clearTarget = 'images'"
+        >
+          <Trash2 :size="15" />
+        </button>
+      </AppTooltip>
     </div>
     <div v-if="localImageFilter !== 'missing'" class="batch-list local-image-list">
       <div v-for="image in localFilteredImages" :key="image.key" class="batch-row local-image-row" data-status="analyzed">

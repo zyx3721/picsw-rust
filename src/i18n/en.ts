@@ -52,7 +52,6 @@ export const en: Record<keyof typeof zh, string> = {
   'convert.searchNext': 'Next match',
   'convert.searchClear': 'Clear search',
   'convert.searchMatchCount': '{current}/{total}',
-  'convert.searchNoMatch': 'No matches',
   'convert.clearAllTitle': 'Clear Queue',
   'convert.clearAllDesc': 'Remove all {count} documents from the queue? Converted results and local files are not affected.',
   'convert.clearAllConfirm': 'Clear All',

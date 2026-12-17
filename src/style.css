@@ -2057,7 +2057,9 @@ svg {
 .queue-search {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 212px;
   gap: 4px;
+  width: 212px;
   height: 32px;
   padding: 0 6px 0 9px;
   border: 1px solid var(--border);
@@ -2077,7 +2079,9 @@ svg {
   flex-shrink: 0;
 }
 .queue-search input {
-  width: 136px;
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
   min-height: 0;
   height: 28px;
   padding: 0 2px;
@@ -2110,9 +2114,6 @@ svg {
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.queue-search-count.no-match {
-  color: var(--danger);
 }
 .queue-search .app-tooltip-trigger {
   display: inline-flex;
@@ -2167,6 +2168,15 @@ svg {
 .batch-list-head .danger-text:hover:not(:disabled) {
   background: var(--danger-soft);
   color: var(--danger);
+}
+.batch-list-head .app-tooltip-trigger {
+  display: inline-flex;
+}
+.batch-list-head .danger-text.queue-clear-button {
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  justify-content: center;
 }
 .config-list {
   display: flex;
@@ -3702,12 +3712,12 @@ th {
     margin-left: 0;
   }
   .queue-search {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 0 0 212px;
+    width: 212px;
   }
   .queue-search input {
     flex: 1 1 auto;
-    width: 100%;
+    width: 0;
     min-width: 0;
   }
 }

@@ -83,14 +83,17 @@ function confirmClearDocuments() {
     </div>
     <div v-if="downloadDocuments.length" class="batch-list-head">
       <span>{{ downloadListSummary }}</span>
-      <button
-        class="ghost danger-text"
-        type="button"
-        :disabled="loading || downloadActive"
-        @click="clearConfirmOpen = true"
-      >
-        <Trash2 :size="15" />{{ t('convert.clearAll') }}
-      </button>
+      <AppTooltip :label="t('convert.clearAll')" wrap center>
+        <button
+          class="ghost danger-text queue-clear-button"
+          type="button"
+          :disabled="loading || downloadActive"
+          :aria-label="t('convert.clearAll')"
+          @click="clearConfirmOpen = true"
+        >
+          <Trash2 :size="15" />
+        </button>
+      </AppTooltip>
     </div>
     <div class="batch-list local-list">
       <div v-for="item in downloadDocuments" :key="item.id" class="batch-row" :data-status="item.status">

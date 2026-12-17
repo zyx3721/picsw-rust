@@ -50,7 +50,6 @@ export const zh = {
   'convert.searchNext': '下一个匹配',
   'convert.searchClear': '清除搜索',
   'convert.searchMatchCount': '{current}/{total}',
-  'convert.searchNoMatch': '无匹配',
   'convert.clearAllTitle': '清空队列',
   'convert.clearAllDesc': '确认删除队列中的全部 {count} 个文档吗？已转换的结果与本地文件不会受影响',
   'convert.clearAllConfirm': '全部删除',

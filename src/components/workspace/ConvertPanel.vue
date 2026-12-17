@@ -176,12 +176,8 @@ function closeReplaceConfirm() {
             :placeholder="t('convert.searchPlaceholder')"
             :aria-label="t('convert.searchPlaceholder')"
           />
-          <span v-if="normalizedQueueQuery" class="queue-search-count" :class="{ 'no-match': !queueMatchIds.length }">
-            {{
-              queueMatchIds.length
-                ? t('convert.searchMatchCount', { current: currentMatchIndex + 1, total: queueMatchIds.length })
-                : t('convert.searchNoMatch')
-            }}
+          <span v-if="normalizedQueueQuery && queueMatchIds.length" class="queue-search-count">
+            {{ t('convert.searchMatchCount', { current: currentMatchIndex + 1, total: queueMatchIds.length }) }}
           </span>
           <AppTooltip :label="t('convert.searchPrev')" wrap center>
             <button
@@ -216,9 +212,17 @@ function closeReplaceConfirm() {
             </button>
           </AppTooltip>
         </div>
-        <button class="ghost danger-text" type="button" :disabled="loading" @click="clearConfirmOpen = true">
-          <Trash2 :size="15" />{{ t('convert.clearAll') }}
-        </button>
+        <AppTooltip :label="t('convert.clearAll')" wrap center>
+          <button
+            class="ghost danger-text queue-clear-button"
+            type="button"
+            :disabled="loading"
+            :aria-label="t('convert.clearAll')"
+            @click="clearConfirmOpen = true"
+          >
+            <Trash2 :size="15" />
+          </button>
+        </AppTooltip>
       </div>
     </div>
     <div :ref="setQueueListRef" class="batch-list">
