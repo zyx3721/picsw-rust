@@ -2914,11 +2914,6 @@ th {
   background: var(--danger-soft);
   border: 1px solid #ffd0cc;
 }
-.dialog-icon.folder-icon {
-  color: var(--primary-strong);
-  background: var(--primary-soft);
-  border-color: #a9efe6;
-}
 .password-dialog {
   width: min(460px, 100%);
 }
@@ -3681,9 +3676,6 @@ html.dark .success-action:hover:not(:disabled) {
 }
 html.dark .dialog-icon {
   border-color: rgba(248, 113, 113, 0.35);
-}
-html.dark .dialog-icon.folder-icon {
-  border-color: rgba(45, 212, 191, 0.35);
 }
 html.dark .record-detail-icon,
 html.dark .password-dialog-icon,

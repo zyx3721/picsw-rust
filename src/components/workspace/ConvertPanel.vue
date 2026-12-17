@@ -275,9 +275,8 @@ function closeReplaceConfirm() {
   <Teleport to="body">
     <div v-if="pendingFolder" class="modal-backdrop" role="presentation" @click.self="closeFolderScope">
       <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-scope-title">
-        <div class="dialog-head">
-          <div class="dialog-icon folder-icon"><FolderOpen :size="22" /></div>
-          <h2 id="folder-scope-title">{{ t('convert.folderScopeTitle') }}</h2>
+        <div class="sync-dialog-head">
+          <h2 id="folder-scope-title"><FolderOpen :size="20" />{{ t('convert.folderScopeTitle') }}</h2>
         </div>
         <div class="dialog-copy">
           <p>{{ t('convert.folderScopeDesc', { name: pendingFolder.name }) }}</p>
