@@ -64,6 +64,11 @@ const clearTarget = ref<ClearTarget | null>(null);
 const pendingScan = ref<ScannedLocalImage[] | null>(null);
 const {
   queueSearch,
+  queueStatusFilter,
+  queueStatusDropdownOpen,
+  queueStatusOptions,
+  queueStatusFilterLabel,
+  filteredQueueItems,
   currentMatchIndex,
   normalizedQueueQuery,
   queueMatchIds,
@@ -73,6 +78,9 @@ const {
   setQueueRowRef,
   stepQueueMatch,
   clearQueueSearch,
+  toggleQueueStatusDropdown,
+  selectQueueStatusFilter,
+  clearQueueStatusFilter,
 } = useQueueSearch(localDocuments);
 const localListSummary = computed(() => {
   let references = 0;
@@ -184,6 +192,32 @@ function closeLocalReplaceConfirm() {
     <div v-if="localDocuments.length" class="batch-list-head">
       <span class="batch-list-count">{{ localListSummary }}</span>
       <div class="batch-list-tools">
+        <div class="record-filter status-filter custom-select queue-status-filter" :class="{ open: queueStatusDropdownOpen }">
+          <button
+            class="select-trigger"
+            :class="{ 'has-clear': queueStatusFilter }"
+            type="button"
+            :aria-expanded="queueStatusDropdownOpen"
+            :aria-label="t('queue.statusFilterAria')"
+            @click="toggleQueueStatusDropdown"
+          >
+            <span :class="{ placeholder: !queueStatusFilter }">{{ queueStatusFilterLabel }}</span>
+            <ChevronDown v-if="!queueStatusFilter" :size="16" class="select-chevron" />
+          </button>
+          <button v-if="queueStatusFilter" class="record-filter-clear" type="button" :aria-label="t('queue.clearFilter')" @click="clearQueueStatusFilter">
+            <X :size="14" />
+          </button>
+          <div v-if="queueStatusDropdownOpen" class="select-menu">
+            <button
+              v-for="option in queueStatusOptions"
+              :key="option.value"
+              class="select-option"
+              :class="{ selected: queueStatusFilter === option.value }"
+              type="button"
+              @click="selectQueueStatusFilter(option.value)"
+            >{{ option.label }}</button>
+          </div>
+        </div>
         <div
           class="queue-search"
           role="search"
@@ -244,7 +278,7 @@ function closeLocalReplaceConfirm() {
     </div>
     <div :ref="setQueueListRef" class="batch-list local-list">
       <div
-        v-for="item in localDocuments"
+        v-for="item in filteredQueueItems"
         :key="item.id"
         :ref="element => setQueueRowRef(item.id, element)"
         class="batch-row"
@@ -316,6 +350,7 @@ function closeLocalReplaceConfirm() {
         </div>
       </div>
       <p v-if="localDocuments.length === 0" class="empty">{{ t('local.docEmpty') }}</p>
+      <p v-else-if="filteredQueueItems.length === 0" class="empty">{{ t('queue.filterEmpty') }}</p>
     </div>
   </div>
   <div class="panel stack">

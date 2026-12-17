@@ -2020,6 +2020,40 @@ svg {
   gap: 6px;
   margin-left: auto;
 }
+.batch-list-head .queue-status-filter {
+  width: 128px;
+  flex: 0 0 auto;
+}
+.batch-list-head .queue-status-filter .select-trigger {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  gap: 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.batch-list-head .queue-status-filter .select-trigger.has-clear {
+  padding-right: 30px;
+}
+.batch-list-head .queue-status-filter .record-filter-clear {
+  right: 4px;
+  width: 24px;
+  min-height: 24px;
+}
+.batch-list-head .queue-status-filter .select-menu {
+  width: max-content;
+  min-width: 100%;
+  gap: 2px;
+  padding: 4px;
+}
+.batch-list-head .queue-status-filter .select-option {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .queue-search {
   display: inline-flex;
   align-items: center;

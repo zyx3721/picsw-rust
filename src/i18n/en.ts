@@ -73,6 +73,15 @@ export const en: Record<keyof typeof zh, string> = {
   'convert.replaceConfirm': 'Replace',
   'convert.replacedBadge': 'Original updated',
 
+  'queue.statusFilterAria': 'Filter by status',
+  'queue.allStatus': 'Status',
+  'queue.statusPending': 'Pending',
+  'queue.statusSuccess': 'Success',
+  'queue.statusPartial': 'Partially done',
+  'queue.statusFailed': 'Failed',
+  'queue.clearFilter': 'Clear filter',
+  'queue.filterEmpty': 'No documents in this filter',
+
   'local.docTitle': 'Local Image Documents',
   'local.imagesTitle': 'Local Image Sources',
   'local.uploadImages': 'Upload Images',

@@ -71,6 +71,15 @@ export const zh = {
   'convert.replaceConfirm': '确认替换',
   'convert.replacedBadge': '原文档已更新',
 
+  'queue.statusFilterAria': '按状态筛选',
+  'queue.allStatus': '状态',
+  'queue.statusPending': '待处理',
+  'queue.statusSuccess': '成功',
+  'queue.statusPartial': '部分完成',
+  'queue.statusFailed': '失败',
+  'queue.clearFilter': '清除筛选',
+  'queue.filterEmpty': '当前筛选下没有文档',
+
   'local.docTitle': '本地图片文档',
   'local.imagesTitle': '本地图片来源',
   'local.uploadImages': '上传图片',

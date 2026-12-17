@@ -1,23 +1,81 @@
-import { computed, nextTick, ref, watch, type ComponentPublicInstance, type Ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance, type Ref } from 'vue';
+import { t } from '../../i18n';
 
-type QueueSearchItem = { id: string; filename: string };
+type QueueSearchItem = { id: string; filename: string; status: string };
 export type FilenameSegment = { text: string; matched: boolean };
+export type QueueStatusFilter = '' | 'pending' | 'success' | 'partial' | 'failed';
 
-/// 队列文件名搜索、高亮切分与定位滚动
+export const QUEUE_STATUS_FILTERS = ['pending', 'success', 'partial', 'failed'] as const;
+
+const queueStatusBuckets: Record<Exclude<QueueStatusFilter, ''>, readonly string[]> = {
+  pending: ['ready', 'analyzed'],
+  success: ['success', 'skipped'],
+  partial: ['partial'],
+  failed: ['failed'],
+};
+
+const queueStatusLabelKeys: Record<Exclude<QueueStatusFilter, ''>, string> = {
+  pending: 'queue.statusPending',
+  success: 'queue.statusSuccess',
+  partial: 'queue.statusPartial',
+  failed: 'queue.statusFailed',
+};
+
+/// 队列文件名搜索、状态筛选、高亮切分与定位滚动
 export function useQueueSearch<T extends QueueSearchItem>(items: Ref<T[]>) {
   const queueSearch = ref('');
+  const queueStatusFilter = ref<QueueStatusFilter>('');
+  const queueStatusDropdownOpen = ref(false);
   const queueListRef = ref<HTMLElement | null>(null);
   const queueRowRefs = new Map<string, HTMLElement>();
   const currentMatchIndex = ref(0);
   const normalizedQueueQuery = computed(() => queueSearch.value.trim().toLowerCase());
+  const queueStatusOptions = computed(() =>
+    QUEUE_STATUS_FILTERS.map(value => ({ value, label: t(queueStatusLabelKeys[value]) }))
+  );
+  const queueStatusFilterLabel = computed(() =>
+    queueStatusFilter.value ? t(queueStatusLabelKeys[queueStatusFilter.value]) : t('queue.allStatus')
+  );
+  const filteredQueueItems = computed(() => {
+    const filter = queueStatusFilter.value;
+    if (!filter) return items.value;
+    const statuses = queueStatusBuckets[filter];
+    return items.value.filter(item => statuses.includes(item.status));
+  });
   const queueMatchIds = computed(() =>
     normalizedQueueQuery.value
-      ? items.value
+      ? filteredQueueItems.value
           .filter(item => item.filename.toLowerCase().includes(normalizedQueueQuery.value))
           .map(item => item.id)
       : []
   );
   const currentMatchId = computed(() => queueMatchIds.value[currentMatchIndex.value] ?? null);
+
+  function toggleQueueStatusDropdown() {
+    queueStatusDropdownOpen.value = !queueStatusDropdownOpen.value;
+  }
+
+  function closeQueueStatusDropdown() {
+    queueStatusDropdownOpen.value = false;
+  }
+
+  function selectQueueStatusFilter(value: Exclude<QueueStatusFilter, ''>) {
+    queueStatusFilter.value = value;
+    closeQueueStatusDropdown();
+  }
+
+  function clearQueueStatusFilter() {
+    queueStatusFilter.value = '';
+    closeQueueStatusDropdown();
+  }
+
+  function handleQueueStatusPointerDown(event: PointerEvent) {
+    if (event.target instanceof Element && event.target.closest('.queue-status-filter')) return;
+    closeQueueStatusDropdown();
+  }
+
+  onMounted(() => document.addEventListener('pointerdown', handleQueueStatusPointerDown));
+  onBeforeUnmount(() => document.removeEventListener('pointerdown', handleQueueStatusPointerDown));
 
   function filenameSegments(filename: string): FilenameSegment[] {
     const query = normalizedQueueQuery.value;
@@ -90,8 +148,21 @@ export function useQueueSearch<T extends QueueSearchItem>(items: Ref<T[]>) {
     if (currentMatchIndex.value >= queueMatchIds.value.length) currentMatchIndex.value = 0;
   });
 
+  watch(queueStatusFilter, () => {
+    currentMatchIndex.value = 0;
+    nextTick(() => {
+      if (queueMatchIds.value.length) scrollToCurrentMatch();
+      else scrollToTop();
+    });
+  });
+
   return {
     queueSearch,
+    queueStatusFilter,
+    queueStatusDropdownOpen,
+    queueStatusOptions,
+    queueStatusFilterLabel,
+    filteredQueueItems,
     currentMatchIndex,
     normalizedQueueQuery,
     queueMatchIds,
@@ -101,5 +172,8 @@ export function useQueueSearch<T extends QueueSearchItem>(items: Ref<T[]>) {
     setQueueRowRef,
     stepQueueMatch,
     clearQueueSearch,
+    toggleQueueStatusDropdown,
+    selectQueueStatusFilter,
+    clearQueueStatusFilter,
   };
 }
