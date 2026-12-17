@@ -63,7 +63,7 @@ Your documents, conversion history and image-host credentials stay on your own d
 - **Local upload**
   - Detects local image references (relative paths, absolute paths, `<img>` tags), uploads them to the target host and replaces them with remote URLs automatically.
   - The document list and local image sources can be cleared at once; the image / matched / missing counters are clickable filters, with unmatched references listed separately.
-  - The document list supports real-time filename search with highlighted matches and automatic positioning; switch matches with the arrow buttons or keyboard arrow keys, matching the batch conversion queue.
+  - The document list supports real-time filename search with highlighted matches and automatic positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top, matching the batch conversion queue.
   - Duplicate document filenames and duplicate image files are skipped, identical image content is uploaded only once per task, the document card notes the duplicate count after the unique reference count, and the list header sums the document count, total local references and duplicates.
   - "Choose Folder" asks whether to search subfolders recursively and records the original and relative paths for documents imported from a folder; files added by picker or drag-and-drop do not record a path.
   - Folder-imported document cards show the relative path and an "Open File Location" button; uploaded or dragged documents keep no such button.

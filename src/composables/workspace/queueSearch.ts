@@ -54,6 +54,12 @@ export function useQueueSearch<T extends QueueSearchItem>(items: Ref<T[]>) {
     container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
 
+  function scrollToTop() {
+    const container = queueListRef.value;
+    if (!container) return;
+    container.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function stepQueueMatch(delta: number) {
     const total = queueMatchIds.value.length;
     if (!total) return;
@@ -64,11 +70,15 @@ export function useQueueSearch<T extends QueueSearchItem>(items: Ref<T[]>) {
   function clearQueueSearch() {
     queueSearch.value = '';
     currentMatchIndex.value = 0;
+    nextTick(scrollToTop);
   }
 
   watch(normalizedQueueQuery, () => {
     currentMatchIndex.value = 0;
-    if (!normalizedQueueQuery.value) return;
+    if (!normalizedQueueQuery.value) {
+      nextTick(scrollToTop);
+      return;
+    }
     nextTick(scrollToCurrentMatch);
   });
 
