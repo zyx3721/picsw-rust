@@ -47,6 +47,7 @@ const {
   scanLocalImageDirectory,
   addScannedLocalImages,
   removeLocalDocument,
+  removeLocalDocuments,
   removeLocalImage,
   clearLocalDocuments,
   clearLocalImages,
@@ -61,6 +62,8 @@ const {
 type ClearTarget = 'documents' | 'images';
 
 const clearTarget = ref<ClearTarget | null>(null);
+const clearFilterIds = ref<string[] | null>(null);
+const clearFilterStatusLabel = ref('');
 const pendingScan = ref<ScannedLocalImage[] | null>(null);
 const {
   queueSearch,
@@ -95,26 +98,57 @@ const localListSummary = computed(() => {
     duplicateSuffix: duplicates > 0 ? t('local.duplicateSuffix', { count: duplicates }) : '',
   });
 });
+const clearButtonLabel = computed(() =>
+  queueStatusFilter.value
+    ? t('queue.clearFilteredLabel', { status: queueStatusFilterLabel.value })
+    : t('local.clearDocsTitle')
+);
 const clearCount = computed(() =>
-  clearTarget.value === 'images' ? localImages.value.length : localDocuments.value.length
-);
-const clearTitle = computed(() =>
-  clearTarget.value === 'images' ? t('local.clearImagesTitle') : t('local.clearDocsTitle')
-);
-const clearDesc = computed(() =>
   clearTarget.value === 'images'
-    ? t('local.clearImagesDesc', { count: clearCount.value })
-    : t('local.clearDocsDesc', { count: clearCount.value })
+    ? localImages.value.length
+    : clearFilterIds.value
+      ? clearFilterIds.value.length
+      : localDocuments.value.length
 );
-const clearConfirmLabel = computed(() =>
-  clearTarget.value === 'images' ? t('local.clearImagesConfirm') : t('local.clearDocsConfirm')
-);
+const clearTitle = computed(() => {
+  if (clearTarget.value === 'images') return t('local.clearImagesTitle');
+  return clearFilterIds.value ? t('queue.clearFilteredTitle') : t('local.clearDocsTitle');
+});
+const clearDesc = computed(() => {
+  if (clearTarget.value === 'images') return t('local.clearImagesDesc', { count: clearCount.value });
+  return clearFilterIds.value
+    ? t('queue.clearFilteredDesc', { status: clearFilterStatusLabel.value, count: clearCount.value })
+    : t('local.clearDocsDesc', { count: clearCount.value });
+});
+const clearConfirmLabel = computed(() => {
+  if (clearTarget.value === 'images') return t('local.clearImagesConfirm');
+  return clearFilterIds.value
+    ? t('queue.clearFilteredConfirm', { count: clearCount.value })
+    : t('local.clearDocsConfirm');
+});
+
+function openClearDocuments() {
+  clearFilterIds.value = queueStatusFilter.value ? filteredQueueItems.value.map(item => item.id) : null;
+  clearFilterStatusLabel.value = queueStatusFilter.value ? queueStatusFilterLabel.value : '';
+  clearTarget.value = 'documents';
+}
+
+function openClearImages() {
+  clearFilterIds.value = null;
+  clearFilterStatusLabel.value = '';
+  clearTarget.value = 'images';
+}
 
 /// 确认后按当前目标清空文档或本地图片
 function confirmClear() {
   if (clearTarget.value === 'images') clearLocalImages();
-  else if (clearTarget.value === 'documents') clearLocalDocuments();
+  else if (clearTarget.value === 'documents') {
+    if (clearFilterIds.value) removeLocalDocuments(clearFilterIds.value);
+    else clearLocalDocuments();
+  }
   clearTarget.value = null;
+  clearFilterIds.value = null;
+  clearFilterStatusLabel.value = '';
 }
 
 function failedDetails(item: LocalDocument): ConversionRecordDetail[] {
@@ -267,13 +301,13 @@ function closeLocalReplaceConfirm() {
             </button>
           </AppTooltip>
         </div>
-        <AppTooltip :label="t('convert.clearAll')" wrap center>
+        <AppTooltip :label="clearButtonLabel" wrap center>
           <button
             class="ghost danger-text queue-clear-button"
             type="button"
-            :disabled="loading"
-            :aria-label="t('convert.clearAll')"
-            @click="clearTarget = 'documents'"
+            :disabled="loading || filteredQueueItems.length === 0"
+            :aria-label="clearButtonLabel"
+            @click="openClearDocuments"
           >
             <Trash2 :size="15" />
           </button>
@@ -410,13 +444,13 @@ function closeLocalReplaceConfirm() {
     </div>
     <div v-if="localImages.length" class="batch-list-head">
       <span>{{ t('local.imageCountLabel', { count: localImages.length }) }}</span>
-      <AppTooltip :label="t('convert.clearAll')" wrap center>
+      <AppTooltip :label="t('local.clearImagesTitle')" wrap center>
         <button
           class="ghost danger-text queue-clear-button"
           type="button"
-          :disabled="loading"
-          :aria-label="t('convert.clearAll')"
-          @click="clearTarget = 'images'"
+          :disabled="loading || localImages.length === 0"
+          :aria-label="t('local.clearImagesTitle')"
+          @click="openClearImages"
         >
           <Trash2 :size="15" />
         </button>

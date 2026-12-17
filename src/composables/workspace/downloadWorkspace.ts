@@ -420,6 +420,19 @@ export function useWorkspaceDownload({
     else clearPersistedDownloadWorkspace();
   }
 
+  function removeDownloadDocuments(ids: string[]) {
+    if (!ids.length) return;
+    const removeSet = new Set(ids);
+    const before = downloadDocuments.value.length;
+    downloadDocuments.value = downloadDocuments.value.filter(item => !removeSet.has(item.id));
+    const count = before - downloadDocuments.value.length;
+    if (!count) return;
+    rebuildItems();
+    if (downloadDocuments.value.length) persistDownloadWorkspace();
+    else clearPersistedDownloadWorkspace();
+    showMessage(t('queue.removedCount', { count }));
+  }
+
   function clearDownloadDocuments() {
     const count = downloadDocuments.value.length;
     if (!count) return;
@@ -696,6 +709,7 @@ export function useWorkspaceDownload({
     chooseDownloadDocumentFolder,
     confirmDownloadFolderScope,
     removeDownloadDocument,
+    removeDownloadDocuments,
     clearDownloadDocuments,
     selectDownloadDir,
     analyzeDownloadDocuments,

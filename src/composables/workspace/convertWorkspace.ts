@@ -424,6 +424,16 @@ export function useWorkspaceConvert({
     batchFiles.value = batchFiles.value.filter(item => item.id !== id);
     persistConvertWorkspace();
   }
+  function removeBatchFiles(ids: string[]) {
+    if (!ids.length) return;
+    const removeSet = new Set(ids);
+    const before = batchFiles.value.length;
+    batchFiles.value = batchFiles.value.filter(item => !removeSet.has(item.id));
+    const count = before - batchFiles.value.length;
+    if (!count) return;
+    persistConvertWorkspace();
+    showMessage(t('queue.removedCount', { count }));
+  }
   /// 清空整个转换队列：保留目标配置选择，已转换结果与本地文件不受影响
   function clearBatchFiles() {
     const count = batchFiles.value.length;
@@ -879,6 +889,7 @@ export function useWorkspaceConvert({
     confirmFolderScope,
     addPastedDocument,
     removeBatchFile,
+    removeBatchFiles,
     clearBatchFiles,
     analyzeBatch,
     convertBatch,

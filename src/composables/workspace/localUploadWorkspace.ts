@@ -434,6 +434,16 @@ export function useWorkspaceLocalUpload({
     localDocuments.value = localDocuments.value.filter(item => item.id !== id);
     persistLocalUploadWorkspace();
   }
+  function removeLocalDocuments(ids: string[]) {
+    if (!ids.length) return;
+    const removeSet = new Set(ids);
+    const before = localDocuments.value.length;
+    localDocuments.value = localDocuments.value.filter(item => !removeSet.has(item.id));
+    const count = before - localDocuments.value.length;
+    if (!count) return;
+    persistLocalUploadWorkspace();
+    showMessage(t('queue.removedCount', { count }));
+  }
   function removeLocalImage(key: string) {
     localImages.value = localImages.value.filter(item => item.key !== key);
     analyzeLocalMatches();
@@ -929,6 +939,7 @@ export function useWorkspaceLocalUpload({
     scanLocalImageDirectory,
     addScannedLocalImages,
     removeLocalDocument,
+    removeLocalDocuments,
     removeLocalImage,
     clearLocalDocuments,
     clearLocalImages,

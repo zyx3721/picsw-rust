@@ -31,6 +31,7 @@ const {
   chooseDownloadDocumentFolder,
   confirmDownloadFolderScope,
   removeDownloadDocument,
+  removeDownloadDocuments,
   clearDownloadDocuments,
   selectDownloadDir,
   analyzeDownloadDocuments,
@@ -38,6 +39,8 @@ const {
 } = useWorkspaceContext();
 
 const clearConfirmOpen = ref(false);
+const clearTargetIds = ref<string[] | null>(null);
+const clearTargetStatusLabel = ref('');
 const {
   queueSearch,
   queueStatusFilter,
@@ -58,6 +61,24 @@ const {
   selectQueueStatusFilter,
   clearQueueStatusFilter,
 } = useQueueSearch(downloadDocuments);
+const clearButtonLabel = computed(() =>
+  queueStatusFilter.value
+    ? t('queue.clearFilteredLabel', { status: queueStatusFilterLabel.value })
+    : t('download.clearAllTitle')
+);
+const clearDialogTitle = computed(() =>
+  clearTargetIds.value ? t('queue.clearFilteredTitle') : t('download.clearAllTitle')
+);
+const clearDialogDesc = computed(() =>
+  clearTargetIds.value
+    ? t('queue.clearFilteredDesc', { status: clearTargetStatusLabel.value, count: clearTargetIds.value.length })
+    : t('download.clearAllDesc', { count: downloadDocuments.value.length })
+);
+const clearDialogConfirm = computed(() =>
+  clearTargetIds.value
+    ? t('queue.clearFilteredConfirm', { count: clearTargetIds.value.length })
+    : t('download.clearAllConfirm')
+);
 const downloadListSummary = computed(() => {
   let images = 0;
   let duplicates = 0;
@@ -79,10 +100,19 @@ function remoteImagesLabel(item: DownloadDocument) {
   return `${t('download.remoteImages', { count: item.images.length })}${duplicates > 0 ? t('download.duplicateSuffix', { count: duplicates }) : ''}`;
 }
 
-/// 确认后清空网络图片文档与识别结果
+function openClearConfirm() {
+  clearTargetIds.value = queueStatusFilter.value ? filteredQueueItems.value.map(item => item.id) : null;
+  clearTargetStatusLabel.value = queueStatusFilter.value ? queueStatusFilterLabel.value : '';
+  clearConfirmOpen.value = true;
+}
+
+/// 确认后按当前筛选清空网络图片文档与识别结果
 function confirmClearDocuments() {
   clearConfirmOpen.value = false;
-  clearDownloadDocuments();
+  if (clearTargetIds.value) removeDownloadDocuments(clearTargetIds.value);
+  else clearDownloadDocuments();
+  clearTargetIds.value = null;
+  clearTargetStatusLabel.value = '';
 }
 
 function closeDownloadFolderScope() {
@@ -197,13 +227,13 @@ function closeDownloadFolderScope() {
             </button>
           </AppTooltip>
         </div>
-        <AppTooltip :label="t('convert.clearAll')" wrap center>
+        <AppTooltip :label="clearButtonLabel" wrap center>
           <button
             class="ghost danger-text queue-clear-button"
             type="button"
-            :disabled="loading || downloadActive"
-            :aria-label="t('convert.clearAll')"
-            @click="clearConfirmOpen = true"
+            :disabled="loading || downloadActive || filteredQueueItems.length === 0"
+            :aria-label="clearButtonLabel"
+            @click="openClearConfirm"
           >
             <Trash2 :size="15" />
           </button>
@@ -376,15 +406,15 @@ function closeDownloadFolderScope() {
       <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="clear-download-title">
         <div class="dialog-head">
           <div class="dialog-icon"><Trash2 :size="22" /></div>
-          <h2 id="clear-download-title">{{ t('download.clearAllTitle') }}</h2>
+          <h2 id="clear-download-title">{{ clearDialogTitle }}</h2>
         </div>
         <div class="dialog-copy">
-          <p>{{ t('download.clearAllDesc', { count: downloadDocuments.length }) }}</p>
+          <p>{{ clearDialogDesc }}</p>
         </div>
         <div class="dialog-actions">
           <button class="ghost" type="button" @click="clearConfirmOpen = false">{{ t('common.cancel') }}</button>
           <button class="danger" type="button" @click="confirmClearDocuments">
-            <Trash2 :size="17" />{{ t('download.clearAllConfirm') }}
+            <Trash2 :size="17" />{{ clearDialogConfirm }}
           </button>
         </div>
       </section>

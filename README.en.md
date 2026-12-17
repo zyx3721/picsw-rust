@@ -51,8 +51,9 @@ Your documents, conversion history and image-host credentials stay on your own d
 - **Document conversion**
   - Upload Markdown documents to detect image URLs and their hosts, pick a target host, and batch-convert in one click to generate new documents for download.
   - A new "Choose Folder" entry imports `.md` files from the current folder only or recursively from subfolders, with no limit on the number of documents.
-  - Importing the same path again is skipped; documents with the same filename in different subfolders are kept and show their relative paths; queue items can be removed one by one or cleared all at once (icon-only button with centered tooltip), and the queue cannot be edited while a task is running.
-  - A status filter dropdown and fixed-width filename search box sit to the left of "Clear All" above the queue; filter by Pending / Success / Partially done / Failed, with real-time search matching, highlighting and positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top.
+  - Importing the same path again is skipped; documents with the same filename in different subfolders are kept and show their relative paths; queue items can be removed one by one or cleared with one click (icon-only button with centered tooltip), and the queue cannot be edited while a task is running.
+  - The queue toolbar provides a status filter dropdown and fixed-width filename search box for Pending / Success / Partially done / Failed filtering, with real-time search matching, highlighting and positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top.
+  - With no status selected, the clear button clears the whole queue; with a status selected, it deletes only documents in that status, and both the tooltip and confirmation dialog reflect the filtered scope.
   - After conversion you can preview or download documents individually, or use "Download All Results" to export them with their relative folder structure.
   - Documents imported from a folder have an "Open File Location" button that reveals the original file in the system file manager.
   - "Replace All" below it writes the converted results back to documents imported from a folder; files added by file picker, drag-and-drop or paste have no source path and are skipped with a notice.
@@ -63,8 +64,8 @@ Your documents, conversion history and image-host credentials stay on your own d
   - Inaccessible URLs are reported as problem images; custom domains and Upyun are not skipped.
 - **Local upload**
   - Detects local image references (relative paths, absolute paths, `<img>` tags), uploads them to the target host and replaces them with remote URLs automatically.
-  - The document list and local image sources can be cleared at once; the image / matched / missing counters are clickable filters, with unmatched references listed separately.
-  - The document list supports real-time filename search and status filtering (Pending / Success / Partially done / Failed) with highlighted matches and automatic positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top, matching the batch conversion queue; the clear button is icon-only with a centered tooltip.
+  - The document list and local image sources can both be cleared at once with icon-only buttons and centered tooltips; the image / matched / missing counters are clickable filters, with unmatched references listed separately.
+  - The document list supports real-time filename search and status filtering (Pending / Success / Partially done / Failed) with highlighted matches and automatic positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top; the clear button is icon-only with a centered tooltip and deletes only the selected status when a filter is active.
   - Duplicate document filenames and duplicate image files are skipped, identical image content is uploaded only once per task, the document card notes the duplicate count after the unique reference count, and the list header sums the document count, total local references and duplicates.
   - "Choose Folder" asks whether to search subfolders recursively and records the original and relative paths for documents imported from a folder; files added by picker or drag-and-drop do not record a path.
   - Folder-imported document cards show the relative path and an "Open File Location" button; uploaded or dragged documents keep no such button.
@@ -88,7 +89,7 @@ Your documents, conversion history and image-host credentials stay on your own d
 - **Image download**
   - Upload a Markdown containing remote images: all URLs are detected, labeled by host type, and can be batch-downloaded to a directory of your choice.
   - "Choose Folder" imports Markdown documents from the current folder or recursively from subfolders; folder-imported documents keep their relative paths.
-  - The document list has a status filter dropdown and fixed-width filename search box for Pending / Success / Partially done / Failed filtering, live match highlighting, and arrow-key / button navigation.
+  - The document list has a status filter dropdown and fixed-width filename search box for Pending / Success / Partially done / Failed filtering, live match highlighting, and arrow-key / button navigation; with a status selected, the clear button deletes only documents in that status, otherwise it clears all.
   - Documents can be cleared at once; the image / success / failed / skipped counters are clickable filters, and the download dialog shows per-document image progress.
   - The document card shows the remote image total and notes the duplicate count, and the list header sums the document count, total remote images and duplicates.
   - When a file with the same name already exists, the download is skipped instead of overwriting or adding a numeric suffix, and the skipped count is reported.

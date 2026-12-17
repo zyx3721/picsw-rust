@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronUp, Download, Eye, FileCheck2, FileSearch, FolderOpen, Plus, Search, Trash2, UploadCloud, Wand2, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import { useQueueSearch } from '../../composables/workspace/queueSearch';
@@ -34,6 +34,7 @@ const {
   confirmFolderScope,
   addPastedDocument,
   removeBatchFile,
+  removeBatchFiles,
   clearBatchFiles,
   statusLabel,
   revealSourceFile,
@@ -48,6 +49,8 @@ const {
 } = useWorkspaceContext();
 
 const clearConfirmOpen = ref(false);
+const clearTargetIds = ref<string[] | null>(null);
+const clearTargetStatusLabel = ref('');
 const {
   queueSearch,
   queueStatusFilter,
@@ -68,6 +71,24 @@ const {
   selectQueueStatusFilter,
   clearQueueStatusFilter,
 } = useQueueSearch(batchFiles);
+const clearButtonLabel = computed(() =>
+  queueStatusFilter.value
+    ? t('queue.clearFilteredLabel', { status: queueStatusFilterLabel.value })
+    : t('convert.clearAllTitle')
+);
+const clearDialogTitle = computed(() =>
+  clearTargetIds.value ? t('queue.clearFilteredTitle') : t('convert.clearAllTitle')
+);
+const clearDialogDesc = computed(() =>
+  clearTargetIds.value
+    ? t('queue.clearFilteredDesc', { status: clearTargetStatusLabel.value, count: clearTargetIds.value.length })
+    : t('convert.clearAllDesc', { count: batchFiles.value.length })
+);
+const clearDialogConfirm = computed(() =>
+  clearTargetIds.value
+    ? t('queue.clearFilteredConfirm', { count: clearTargetIds.value.length })
+    : t('convert.clearAllConfirm')
+);
 
 function failedDetails(file: BatchFile): ConversionRecordDetail[] {
   return (file.details || []).filter(detail => detail.status === 'failed');
@@ -77,10 +98,19 @@ function skippedDetails(file: BatchFile): ConversionRecordDetail[] {
   return (file.details || []).filter(detail => detail.status === 'skipped');
 }
 
-/// 确认后清空队列并关闭弹窗
+function openClearQueueConfirm() {
+  clearTargetIds.value = queueStatusFilter.value ? filteredQueueItems.value.map(file => file.id) : null;
+  clearTargetStatusLabel.value = queueStatusFilter.value ? queueStatusFilterLabel.value : '';
+  clearConfirmOpen.value = true;
+}
+
+/// 确认后按当前筛选清空队列并关闭弹窗
 function confirmClearQueue() {
   clearConfirmOpen.value = false;
-  clearBatchFiles();
+  if (clearTargetIds.value) removeBatchFiles(clearTargetIds.value);
+  else clearBatchFiles();
+  clearTargetIds.value = null;
+  clearTargetStatusLabel.value = '';
 }
 
 function closeFolderScope() {
@@ -212,13 +242,13 @@ function closeReplaceConfirm() {
             </button>
           </AppTooltip>
         </div>
-        <AppTooltip :label="t('convert.clearAll')" wrap center>
+        <AppTooltip :label="clearButtonLabel" wrap center>
           <button
             class="ghost danger-text queue-clear-button"
             type="button"
-            :disabled="loading"
-            :aria-label="t('convert.clearAll')"
-            @click="clearConfirmOpen = true"
+            :disabled="loading || filteredQueueItems.length === 0"
+            :aria-label="clearButtonLabel"
+            @click="openClearQueueConfirm"
           >
             <Trash2 :size="15" />
           </button>
@@ -439,15 +469,15 @@ function closeReplaceConfirm() {
       <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="clear-queue-title">
         <div class="dialog-head">
           <div class="dialog-icon"><Trash2 :size="22" /></div>
-          <h2 id="clear-queue-title">{{ t('convert.clearAllTitle') }}</h2>
+          <h2 id="clear-queue-title">{{ clearDialogTitle }}</h2>
         </div>
         <div class="dialog-copy">
-          <p>{{ t('convert.clearAllDesc', { count: batchFiles.length }) }}</p>
+          <p>{{ clearDialogDesc }}</p>
         </div>
         <div class="dialog-actions">
           <button class="ghost" type="button" @click="clearConfirmOpen = false">{{ t('common.cancel') }}</button>
           <button class="danger" type="button" @click="confirmClearQueue">
-            <Trash2 :size="17" />{{ t('convert.clearAllConfirm') }}
+            <Trash2 :size="17" />{{ clearDialogConfirm }}
           </button>
         </div>
       </section>
