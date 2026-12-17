@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ChevronDown, Download, Eye, FileCheck2, FileSearch, FolderOpen, Plus, Trash2, UploadCloud, Wand2 } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { ChevronDown, ChevronUp, Download, Eye, FileCheck2, FileSearch, FolderOpen, Plus, Search, Trash2, UploadCloud, Wand2, X } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import type { BatchFile, ConversionRecordDetail } from '../../composables/workspace/types';
@@ -47,6 +47,19 @@ const {
 } = useWorkspaceContext();
 
 const clearConfirmOpen = ref(false);
+const queueSearch = ref('');
+const batchListRef = ref<HTMLElement | null>(null);
+const batchRowRefs = new Map<string, HTMLElement>();
+const currentMatchIndex = ref(0);
+const normalizedQueueQuery = computed(() => queueSearch.value.trim().toLowerCase());
+const queueMatchIds = computed(() =>
+  normalizedQueueQuery.value
+    ? batchFiles.value
+        .filter(file => file.filename.toLowerCase().includes(normalizedQueueQuery.value))
+        .map(file => file.id)
+    : []
+);
+const currentMatchId = computed(() => queueMatchIds.value[currentMatchIndex.value] ?? null);
 
 function failedDetails(file: BatchFile): ConversionRecordDetail[] {
   return (file.details || []).filter(detail => detail.status === 'failed');
@@ -69,6 +82,65 @@ function closeFolderScope() {
 function closeReplaceConfirm() {
   if (!replacing.value) replaceConfirmOpen.value = false;
 }
+
+type FilenameSegment = { text: string; matched: boolean };
+
+function filenameSegments(filename: string): FilenameSegment[] {
+  const query = normalizedQueueQuery.value;
+  if (!query) return [{ text: filename, matched: false }];
+  const lower = filename.toLowerCase();
+  const segments: FilenameSegment[] = [];
+  let start = 0;
+  let index = lower.indexOf(query, start);
+  while (index !== -1) {
+    if (index > start) segments.push({ text: filename.slice(start, index), matched: false });
+    segments.push({ text: filename.slice(index, index + query.length), matched: true });
+    start = index + query.length;
+    index = lower.indexOf(query, start);
+  }
+  if (start < filename.length) segments.push({ text: filename.slice(start), matched: false });
+  return segments;
+}
+
+function setBatchRowRef(id: string, element: Element | ComponentPublicInstance | null) {
+  if (element instanceof HTMLElement) batchRowRefs.set(id, element);
+  else batchRowRefs.delete(id);
+}
+
+function scrollToCurrentMatch() {
+  const id = currentMatchId.value;
+  const container = batchListRef.value;
+  const row = id ? batchRowRefs.get(id) : null;
+  if (!id || !container || !row) return;
+  const top = row.offsetTop - (container.clientHeight - row.offsetHeight) / 2;
+  container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+
+function stepQueueMatch(delta: number) {
+  const total = queueMatchIds.value.length;
+  if (!total) return;
+  currentMatchIndex.value = (currentMatchIndex.value + delta + total) % total;
+  nextTick(scrollToCurrentMatch);
+}
+
+function clearQueueSearch() {
+  queueSearch.value = '';
+  currentMatchIndex.value = 0;
+}
+
+watch(normalizedQueueQuery, () => {
+  currentMatchIndex.value = 0;
+  if (!normalizedQueueQuery.value) return;
+  nextTick(scrollToCurrentMatch);
+});
+
+watch(queueMatchIds, () => {
+  if (!queueMatchIds.value.length) {
+    currentMatchIndex.value = 0;
+    return;
+  }
+  if (currentMatchIndex.value >= queueMatchIds.value.length) currentMatchIndex.value = 0;
+});
 </script>
 
 <template>
@@ -114,20 +186,77 @@ function closeReplaceConfirm() {
       </button>
     </div>
     <div v-if="batchFiles.length" class="batch-list-head">
-      <span>{{ t('convert.queueCount', { count: batchFiles.length }) }}</span>
-      <button class="ghost danger-text" type="button" :disabled="loading" @click="clearConfirmOpen = true">
-        <Trash2 :size="15" />{{ t('convert.clearAll') }}
-      </button>
+      <span class="batch-list-count">{{ t('convert.queueCount', { count: batchFiles.length }) }}</span>
+      <div class="batch-list-tools">
+        <div
+          class="queue-search"
+          role="search"
+          @keydown.up.prevent="stepQueueMatch(-1)"
+          @keydown.down.prevent="stepQueueMatch(1)"
+        >
+          <Search :size="15" />
+          <input
+            v-model="queueSearch"
+            type="search"
+            :placeholder="t('convert.searchPlaceholder')"
+            :aria-label="t('convert.searchPlaceholder')"
+          />
+          <span v-if="normalizedQueueQuery" class="queue-search-count" :class="{ 'no-match': !queueMatchIds.length }">
+            {{
+              queueMatchIds.length
+                ? t('convert.searchMatchCount', { current: currentMatchIndex + 1, total: queueMatchIds.length })
+                : t('convert.searchNoMatch')
+            }}
+          </span>
+          <AppTooltip :label="t('convert.searchPrev')" wrap center>
+            <button
+              class="queue-search-nav"
+              type="button"
+              :disabled="!queueMatchIds.length"
+              :aria-label="t('convert.searchPrev')"
+              @click="stepQueueMatch(-1)"
+            >
+              <ChevronUp :size="15" />
+            </button>
+          </AppTooltip>
+          <AppTooltip :label="t('convert.searchNext')" wrap center>
+            <button
+              class="queue-search-nav"
+              type="button"
+              :disabled="!queueMatchIds.length"
+              :aria-label="t('convert.searchNext')"
+              @click="stepQueueMatch(1)"
+            >
+              <ChevronDown :size="15" />
+            </button>
+          </AppTooltip>
+          <AppTooltip v-if="queueSearch" :label="t('convert.searchClear')" wrap center>
+            <button
+              class="queue-search-clear"
+              type="button"
+              :aria-label="t('convert.searchClear')"
+              @click="clearQueueSearch"
+            >
+              <X :size="14" />
+            </button>
+          </AppTooltip>
+        </div>
+        <button class="ghost danger-text" type="button" :disabled="loading" @click="clearConfirmOpen = true">
+          <Trash2 :size="15" />{{ t('convert.clearAll') }}
+        </button>
+      </div>
     </div>
-    <div class="batch-list">
+    <div ref="batchListRef" class="batch-list">
       <div
         v-for="file in batchFiles"
         :key="file.id"
+        :ref="element => setBatchRowRef(file.id, element)"
         class="batch-row"
+        :class="{ 'queue-search-current': file.id === currentMatchId }"
         :data-status="file.status"
       >
         <div class="row-info">
-          <strong>{{ file.filename }}</strong>
+          <strong><template v-for="(segment, index) in filenameSegments(file.filename)" :key="index"><mark v-if="segment.matched" class="queue-search-hit" :class="{ current: file.id === currentMatchId }">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></strong>
           <AppTooltip
             v-if="file.displayPath && file.displayPath !== file.filename"
             :label="file.sourcePath || file.displayPath"

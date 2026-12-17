@@ -19,6 +19,10 @@
   --success-soft: #dcfae6;
   --warning: #9a6700;
   --warning-soft: #fff4d6;
+  --search-hit-bg: #fde68a;
+  --search-hit-text: #713f12;
+  --search-hit-current-bg: #fbbf24;
+  --search-hit-current-text: #422006;
   --focus: #13b8a6;
   --shadow: 0 24px 70px rgba(15, 23, 42, 0.12);
   --shadow-sm: 0 10px 28px rgba(15, 23, 42, 0.08);
@@ -1969,6 +1973,7 @@ svg {
 }
 
 .batch-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1985,11 +1990,124 @@ svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 0 2px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 750;
+}
+.batch-list-count {
+  min-width: 0;
+  white-space: nowrap;
+}
+.batch-list-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.queue-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 6px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+.queue-search:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgba(19, 184, 166, 0.18);
+}
+.queue-search > svg {
+  flex-shrink: 0;
+}
+.queue-search input {
+  width: 136px;
+  min-height: 0;
+  height: 28px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+}
+.queue-search input:hover,
+.queue-search input:focus {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.queue-search input::placeholder {
+  color: var(--faint);
+}
+.queue-search input::-webkit-search-cancel-button,
+.queue-search input::-webkit-search-decoration {
+  display: none;
+}
+.queue-search-count {
+  flex-shrink: 0;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.queue-search-count.no-match {
+  color: var(--danger);
+}
+.queue-search .app-tooltip-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  cursor: default;
+}
+.queue-search button {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+.queue-search button:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.queue-search button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.batch-row.queue-search-current {
+  border-color: var(--primary);
+  background: #f2fefb;
+  box-shadow:
+    0 0 0 2px rgba(19, 184, 166, 0.2),
+    0 12px 28px rgba(15, 23, 42, 0.08);
+}
+.queue-search-hit {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--search-hit-bg);
+  color: var(--search-hit-text);
+  font-weight: 800;
+}
+.queue-search-hit.current {
+  background: var(--search-hit-current-bg);
+  color: var(--search-hit-current-text);
+  box-shadow: 0 0 0 1px rgba(146, 64, 14, 0.35);
 }
 .batch-list-head .danger-text {
   min-height: 32px;
@@ -3531,6 +3649,20 @@ th {
   .dialog-actions {
     flex-direction: column-reverse;
   }
+  .batch-list-tools {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+  .queue-search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .queue-search input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
 }
 
 .github-proxy-dialog {
@@ -3642,6 +3774,10 @@ html.dark {
   --success-soft: rgba(74, 222, 128, 0.12);
   --warning: #fbbf24;
   --warning-soft: rgba(251, 191, 36, 0.12);
+  --search-hit-bg: rgba(250, 204, 21, 0.28);
+  --search-hit-text: #fef08a;
+  --search-hit-current-bg: #fbbf24;
+  --search-hit-current-text: #1c1917;
   --focus: #2dd4bf;
   --shadow: 0 24px 70px rgba(2, 6, 23, 0.55);
   --shadow-sm: 0 10px 28px rgba(2, 6, 23, 0.4);
@@ -3976,6 +4112,44 @@ html.dark .batch-row,
 html.dark .config-row {
   background: rgba(17, 26, 43, 0.88);
   box-shadow: 0 10px 24px rgba(2, 6, 23, 0.3);
+}
+html.dark .batch-row.queue-search-current {
+  border-color: rgba(94, 234, 212, 0.78);
+  background: rgba(17, 33, 47, 0.96);
+  box-shadow:
+    0 0 0 2px rgba(45, 212, 191, 0.24),
+    0 14px 32px rgba(2, 6, 23, 0.45),
+    0 0 22px rgba(20, 184, 166, 0.14);
+}
+html.dark .queue-search {
+  border-color: var(--border);
+  background: var(--surface-muted);
+}
+html.dark .queue-search:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22);
+}
+html.dark .queue-search input {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+html.dark .queue-search input:hover,
+html.dark .queue-search input:focus {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+html.dark .queue-search button:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text);
+}
+html.dark .queue-search-hit {
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.22);
+}
+html.dark .queue-search-hit.current {
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.55);
 }
 html.dark .preview-diff {
   background: var(--surface-muted);
