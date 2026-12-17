@@ -232,6 +232,7 @@ Artifacts land in `src-tauri/target/release/bundle/`: NSIS installers on Windows
 All hosts except EasyImage support a custom "filename format":
 
 - Available variables: `{y}`, `{m}`, `{d}`, `{hash}`, `{origin}`, `{name}`, `{filename}`, `{doc}`, `{ext}`, `{random}`, `{rand:N}`, `{timestamp}`.
+- `{doc}` preserves spaces in the document name, including consecutive spaces; other unsafe characters are replaced with `-`.
 - Combine them for date folders, document folders, content hashes or custom templates.
 - See the [User Guide](docs/manual.md) (Chinese) for the full reference and examples.
 

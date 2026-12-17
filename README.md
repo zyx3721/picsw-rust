@@ -230,6 +230,7 @@ npm run tauri build
 除 EasyImage 外均支持自定义「文件命名格式」：
 
 - 可用变量：`{y}`、`{m}`、`{d}`、`{hash}`、`{origin}`、`{name}`、`{filename}`、`{doc}`、`{ext}`、`{random}`、`{rand:N}`、`{timestamp}`。
+- `{doc}` 会保留文档名中的空格，连续空格原样保留；其他危险字符替换为 `-`。
 - 命名方式：可按日期目录、文档目录、内容哈希或自定义模板组合。
 - 完整说明与格式示例见 [《使用手册》](docs/manual.md)。
 

@@ -335,7 +335,7 @@ pub fn doc_name_for_upload(value: &str) -> String {
     let base = basename(&normalized);
     let ext = file_extension(&base);
     let stem = if ext.is_empty() { base.as_str() } else { base.trim_end_matches(&ext) };
-    let cleaned = crate::markdown::sanitize_safe_filename(stem.trim());
+    let cleaned = crate::markdown::sanitize_object_segment(stem.trim());
     let cleaned = cleaned.trim_matches(|c| c == '.' || c == '-');
     if cleaned.is_empty() {
         "untitled".to_string()
@@ -359,7 +359,7 @@ pub fn sanitize_object_name(value: &str) -> String {
         .split(|c| c == '/' || c == '\\')
         .filter(|segment| !segment.is_empty())
         .map(|segment| {
-            let cleaned = crate::markdown::sanitize_safe_filename(segment);
+            let cleaned = crate::markdown::sanitize_object_segment(segment);
             cleaned.trim_matches(|c| c == '.' || c == '-').to_string()
         })
         .filter(|segment| !segment.is_empty() && segment != "." && segment != "..")
@@ -552,7 +552,7 @@ pub fn encode_base64(data: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_probe_response, parse_http_url, TEST_IMAGE};
+    use super::{classify_probe_response, doc_name_for_upload, format_filename, parse_http_url, ImageFile, TEST_IMAGE};
 
     #[test]
     fn test_image_meets_common_minimum_size() {
@@ -587,6 +587,24 @@ mod tests {
         assert_eq!(
             classify_probe_response(200, "application/json").unwrap_err(),
             "该地址不是有效图片"
+        );
+    }
+
+    #[test]
+    fn keeps_spaces_in_document_name_and_object_path() {
+        assert_eq!(doc_name_for_upload("新建 Markdown File.md"), "新建 Markdown File");
+        assert_eq!(doc_name_for_upload("  新建   Markdown   File.md "), "新建   Markdown   File");
+        assert_eq!(doc_name_for_upload("A\tB.md"), "A B");
+        assert_eq!(doc_name_for_upload("a:b*c?.md"), "a-b-c");
+
+        let image = ImageFile {
+            filename: "image-20261217.png".to_string(),
+            content_type: "image/png".to_string(),
+            data: TEST_IMAGE.to_vec(),
+        };
+        assert_eq!(
+            format_filename("{doc}/{origin}{ext}", &image, "新建  Markdown  File.md"),
+            "新建  Markdown  File/image-20261217.png"
         );
     }
 

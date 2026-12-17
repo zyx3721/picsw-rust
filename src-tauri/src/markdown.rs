@@ -9,6 +9,8 @@ static IMAGE_PATTERN: Lazy<Regex> = Lazy::new(|| {
         .expect("invalid image pattern")
 });
 
+static OBJECT_FILENAME_CHARS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[^\p{L}\p{N}._ -]+").unwrap());
+
 // 对象名先移除空白，再保留各语言字母与数字，替换其他危险字符
 static SAFE_FILENAME_CHARS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[^\p{L}\p{N}._-]+").unwrap());
 
@@ -204,6 +206,16 @@ fn capture_url(caps: &Captures) -> Option<String> {
 pub fn sanitize_safe_filename(value: &str) -> String {
     let compact: String = value.chars().filter(|c| !c.is_whitespace()).collect();
     SAFE_FILENAME_CHARS.replace_all(&compact, "-").to_string()
+}
+
+/// 清理对象路径片段：保留中文等 Unicode 字符与空格，危险字符替换为 -
+pub fn sanitize_object_segment(value: &str) -> String {
+    let normalized: String = value
+        .chars()
+        .map(|c| if c.is_whitespace() && c != ' ' { ' ' } else { c })
+        .collect();
+    let trimmed = normalized.trim_matches(' ');
+    OBJECT_FILENAME_CHARS.replace_all(trimmed, "-").to_string()
 }
 
 #[cfg(test)]
