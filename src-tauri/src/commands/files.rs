@@ -5,7 +5,6 @@ const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", 
 const MAX_SCAN_FILES: usize = 5000;
 const MAX_SCAN_DEPTH: usize = 12;
 const MAX_MARKDOWN_DEPTH: usize = 12;
-const MAX_MARKDOWN_TOTAL_BYTES: usize = 32 * 1024 * 1024;
 const SKIPPED_MARKDOWN_DIRS: &[&str] = &["node_modules", "target", "dist", "build"];
 
 #[derive(serde::Serialize)]
@@ -287,11 +286,6 @@ pub fn replace_markdown_documents(
             unique.push(file);
         }
     }
-    let total_bytes: usize = unique.iter().map(|file| file.content.len()).sum();
-    if total_bytes > MAX_MARKDOWN_TOTAL_BYTES {
-        return Err("转换内容总大小不能超过 32MB".to_string());
-    }
-
     let mut replaced = 0usize;
     let mut failed = 0usize;
     let mut results = Vec::new();
@@ -377,14 +371,15 @@ fn create_markdown_backup(path: &Path) -> Result<PathBuf, String> {
         std::fs::copy(path, &base).map_err(|error| error.to_string())?;
         return Ok(base);
     }
-    for index in 1..=99 {
+    let mut index = 1usize;
+    loop {
         let candidate = PathBuf::from(format!("{}.bak.{index}", path.to_string_lossy()));
         if !candidate.exists() {
             std::fs::copy(path, &candidate).map_err(|error| error.to_string())?;
             return Ok(candidate);
         }
+        index += 1;
     }
-    Err("备份文件数量已达上限".to_string())
 }
 
 fn replace_result(

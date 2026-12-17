@@ -172,7 +172,6 @@ const RULES: TranslationRule[] = [
   { pattern: /^只能替换 \.md 文件$/, replacement: 'Only .md files can be replaced' },
   { pattern: /^原文档不存在，可能已被移动或删除$/, replacement: 'The original document does not exist; it may have been moved or deleted' },
   { pattern: /^备份原文档失败：/, replacement: 'Failed to back up the original document: ' },
-  { pattern: /备份文件数量已达上限/, replacement: 'the backup file limit has been reached' },
   { pattern: /^写入原文档失败：/, replacement: 'Failed to write the original document: ' },
   { pattern: /^Markdown 文档内容不能为空$/, replacement: 'The Markdown document content is required' },
   { pattern: /^没有可写入的 Markdown 文档$/, replacement: 'No Markdown documents to write' },
