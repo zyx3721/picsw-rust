@@ -130,6 +130,9 @@ export const zh = {
   'config.save': '保存配置',
   'config.savedTitle': '已保存配置',
   'config.edit': '编辑',
+  'config.copy': '复制',
+  'config.copyAria': '复制配置',
+  'config.copySuffix': '-副本',
   'config.testShort': '测试',
   'config.defaultShort': '默认',
   'config.deleteAria': '删除配置',
@@ -549,6 +552,7 @@ export const zh = {
 
   'msg.config.updated': '配置已更新',
   'msg.config.saved': '配置已保存',
+  'msg.config.copied': '已复制到左侧表单，保存后创建新配置',
   'msg.config.saveFailed': '保存配置失败',
   'msg.config.deleted': '配置已删除',
   'msg.config.deleteFailed': '删除配置失败',

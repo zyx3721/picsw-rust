@@ -132,6 +132,9 @@ export const en: Record<keyof typeof zh, string> = {
   'config.save': 'Save Config',
   'config.savedTitle': 'Saved Configs',
   'config.edit': 'Edit',
+  'config.copy': 'Copy',
+  'config.copyAria': 'Copy configuration',
+  'config.copySuffix': ' - Copy',
   'config.testShort': 'Test',
   'config.defaultShort': 'Default',
   'config.deleteAria': 'Delete config',
@@ -551,6 +554,7 @@ export const en: Record<keyof typeof zh, string> = {
 
   'msg.config.updated': 'Config updated',
   'msg.config.saved': 'Config saved',
+  'msg.config.copied': 'Copied to the form; save to create a new config',
   'msg.config.saveFailed': 'Failed to save config',
   'msg.config.deleted': 'Config deleted',
   'msg.config.deleteFailed': 'Failed to delete config',

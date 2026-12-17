@@ -42,8 +42,8 @@ Your documents, conversion history and image-host credentials stay on your own d
 ### Workspace
 
 | Desktop workspace (Convert / Local upload / Configs / Records) |
-| :---: |
-| ![home](.github/images/picsw-desktop-home.png) |
+| :----------------------------------------------------------: |
+|             ![home](.github/images/picsw-en.png)             |
 
 ## What It Does
 
@@ -70,7 +70,7 @@ Your documents, conversion history and image-host credentials stay on your own d
   - Queued tasks resume automatically after an app restart; interrupted tasks can be resumed from the progress dialog (only unfinished work is retried) or cancelled, including while running.
   - Progress is visible at any time, including per-document image progress bars for all three task types; switching tabs keeps each workspace's documents, images and results intact.
 - **Filename formatting** — Object paths support `{y}`, `{m}`, `{d}`, `{doc}`, `{hash}`, `{random}`, `{rand:N}`, `{timestamp}` and more, for date folders, document folders, content hashes or custom templates.
-- **Host configuration** — Add, edit, delete and test host configurations, with a default host; secrets are stored encrypted and masked in the UI.
+- **Host configuration** — Add, edit, copy, delete and test host configurations, with a default host; copying fills the form with the saved values and names it "original - Copy", and saving creates a new config; secrets are stored encrypted and masked in the UI.
 - **Conversion history** — Records source/target hosts, status and image counts for every conversion, with success / partially done / failed status filters, batch deletion, search and time-range filters, one-click filter clearing, plus per-image replacement details; the Refresh button reloads the list and reports the current total.
 - **Image download**
   - Upload a Markdown containing remote images: all URLs are detected, labeled by host type, and can be batch-downloaded to a directory of your choice.

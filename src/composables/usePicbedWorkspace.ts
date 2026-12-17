@@ -38,9 +38,10 @@ export function usePicbedWorkspace() {
     handleConfigTypeChange,
     resetConfigForm,
     editConfig,
+    copyConfig,
     validateConfigForm,
     mergeTypeDefs,
-  } = useWorkspaceConfigForm({ activeTab, configs, showError, clearNotice });
+  } = useWorkspaceConfigForm({ activeTab, configs, showMessage, showError, clearNotice });
   const records = ref<ConversionRecord[]>([]);
   const recordDetail = ref<ConversionRecord | null>(null);
   const recordDetailOpen = ref(false);
@@ -622,6 +623,7 @@ export function usePicbedWorkspace() {
     clearWorkspaceDrafts,
     setActiveTab,
     editConfig,
+    copyConfig,
     saveConfig,
     testConfig,
     requestDeleteConfig,

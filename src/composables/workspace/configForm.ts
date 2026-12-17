@@ -6,11 +6,12 @@ import type { ConfigField, PicbedConfig, PicbedTypeDef, WorkspaceTab } from './t
 type ConfigFormDeps = {
   activeTab: Ref<WorkspaceTab>;
   configs: Ref<PicbedConfig[]>;
+  showMessage: (text: string) => void;
   showError: (text: string) => void;
   clearNotice: () => void;
 };
 
-export function useWorkspaceConfigForm({ activeTab, configs, showError, clearNotice }: ConfigFormDeps) {
+export function useWorkspaceConfigForm({ activeTab, configs, showMessage, showError, clearNotice }: ConfigFormDeps) {
   const typeDefs = ref<PicbedTypeDef[]>(fallbackTypes);
   const configForm = reactive({
     id: 0,
@@ -122,6 +123,30 @@ export function useWorkspaceConfigForm({ activeTab, configs, showError, clearNot
   function editConfig(config: PicbedConfig) {
     fillConfigForm(config);
   }
+  function nextCopyName(baseName: string) {
+    const base = baseName.trim() || 'config';
+    const suffix = t('config.copySuffix');
+    let candidate = `${base}${suffix}`;
+    if (!configs.value.some(item => item.config_name === candidate)) return candidate;
+    for (let index = 2; index < 1000; index += 1) {
+      candidate = `${base}${suffix} ${index}`;
+      if (!configs.value.some(item => item.config_name === candidate)) return candidate;
+    }
+    return `${base}${suffix} ${Date.now()}`;
+  }
+  function copyConfig(config: PicbedConfig) {
+    Object.assign(configForm, {
+      id: 0,
+      picbed_type: config.picbed_type,
+      config_name: nextCopyName(config.config_name),
+      values: editableConfigValues(config),
+      is_default: false,
+    });
+    clearSecretVisibility();
+    clearConfigErrors();
+    activeTab.value = 'configs';
+    showMessage(t('msg.config.copied'));
+  }
   function validateConfigForm() {
     clearConfigErrors();
     const missing: string[] = [];
@@ -166,6 +191,7 @@ export function useWorkspaceConfigForm({ activeTab, configs, showError, clearNot
     handleConfigTypeChange,
     resetConfigForm,
     editConfig,
+    copyConfig,
     validateConfigForm,
     mergeTypeDefs,
   };

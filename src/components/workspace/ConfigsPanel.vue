@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Eye, EyeOff, KeyRound, PlugZap, Plus, RefreshCw, Trash2 } from 'lucide-vue-next';
+import { ChevronDown, Copy, Eye, EyeOff, KeyRound, PlugZap, Plus, RefreshCw, Trash2 } from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import { t } from '../../i18n';
@@ -24,6 +24,7 @@ const {
   saveConfig,
   testConfig,
   editConfig,
+  copyConfig,
   setDefault,
   requestDeleteConfig,
 } = useWorkspaceContext();
@@ -190,6 +191,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeMinioSslD
         </div>
         <div class="row-actions">
           <button class="ghost" type="button" @click="editConfig(item)">{{ t('config.edit') }}</button
+          ><button
+            class="ghost icon-only"
+            type="button"
+            :aria-label="t('config.copyAria')"
+            :title="t('config.copy')"
+            @click="copyConfig(item)"
+          >
+            <Copy :size="17" /></button
           ><button class="ghost" type="button" :disabled="loading" @click="testConfig(item)">{{ t('config.testShort') }}</button
           ><button class="ghost" type="button" @click="setDefault(item.id)">{{ t('config.defaultShort') }}</button
           ><button
