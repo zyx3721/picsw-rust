@@ -505,7 +505,7 @@ export const en: Record<keyof typeof zh, string> = {
   'msg.convert.revealFailed': 'Unable to open the file location',
   'msg.convert.folderAdded': 'Added {count} Markdown documents',
   'msg.convert.folderAddedSkipped': 'Added {added} documents; skipped {skipped} duplicate or invalid files',
-  'msg.convert.folderTruncated': 'Some documents were skipped due to size or folder depth limits; added {count}',
+  'msg.convert.folderTruncated': 'Some documents were skipped due to the folder depth limit; added {count}',
   'msg.convert.folderScanFailed': 'Failed to scan the Markdown folder',
   'msg.convert.replaceNothing': 'No original documents can be replaced',
   'msg.convert.replaceDone': 'Replaced {count} original documents',

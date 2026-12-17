@@ -5,7 +5,6 @@ const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", 
 const MAX_SCAN_FILES: usize = 5000;
 const MAX_SCAN_DEPTH: usize = 12;
 const MAX_MARKDOWN_DEPTH: usize = 12;
-const MAX_MARKDOWN_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_MARKDOWN_TOTAL_BYTES: usize = 32 * 1024 * 1024;
 const SKIPPED_MARKDOWN_DIRS: &[&str] = &["node_modules", "target", "dist", "build"];
 
@@ -142,7 +141,6 @@ pub fn scan_markdown_directory(path: String, recursive: bool) -> Result<serde_js
         .to_string();
     let mut documents = Vec::new();
     let mut skipped = 0usize;
-    let mut total_bytes = 0usize;
     let mut truncated = false;
     collect_markdown_files(
         &root,
@@ -151,7 +149,6 @@ pub fn scan_markdown_directory(path: String, recursive: bool) -> Result<serde_js
         recursive,
         &mut documents,
         &mut skipped,
-        &mut total_bytes,
         &mut truncated,
     )?;
     documents.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
@@ -170,7 +167,6 @@ fn collect_markdown_files(
     recursive: bool,
     documents: &mut Vec<ScannedMarkdown>,
     skipped: &mut usize,
-    total_bytes: &mut usize,
     truncated: &mut bool,
 ) -> Result<(), String> {
     let entries = match std::fs::read_dir(dir) {
@@ -184,10 +180,6 @@ fn collect_markdown_files(
         }
     };
     for entry in entries.flatten() {
-        if *total_bytes >= MAX_MARKDOWN_TOTAL_BYTES {
-            *truncated = true;
-            break;
-        }
         let path = entry.path();
         let file_type = match entry.file_type() {
             Ok(file_type) => file_type,
@@ -218,7 +210,6 @@ fn collect_markdown_files(
                 recursive,
                 documents,
                 skipped,
-                total_bytes,
                 truncated,
             )?;
             continue;
@@ -233,10 +224,6 @@ fn collect_markdown_files(
                 continue;
             }
         };
-        if metadata.len() > MAX_MARKDOWN_FILE_BYTES {
-            *skipped += 1;
-            continue;
-        }
         let content = match std::fs::read_to_string(&path) {
             Ok(content) => content,
             Err(_) => {
@@ -244,11 +231,6 @@ fn collect_markdown_files(
                 continue;
             }
         };
-        if *total_bytes + content.len() > MAX_MARKDOWN_TOTAL_BYTES {
-            *truncated = true;
-            break;
-        }
-        *total_bytes += content.len();
         let filename = path
             .file_name()
             .and_then(|value| value.to_str())
