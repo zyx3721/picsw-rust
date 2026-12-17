@@ -1170,8 +1170,8 @@ svg {
 }
 .corner-notices {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: 88px;
+  bottom: 22px;
   z-index: 40;
   display: flex;
   flex-direction: column;
@@ -1187,7 +1187,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(440px, calc(100vw - 40px));
+  max-width: min(440px, calc(100vw - 108px));
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 10px;

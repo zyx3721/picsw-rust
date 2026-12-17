@@ -5,7 +5,7 @@ import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import type { TaskProgressSession } from '../../composables/workspace/taskProgress';
 import { t } from '../../i18n';
 
-const { taskProgress, taskProgressSessions, activeTaskCount, activeSessionId, openTaskProgress, clearFinishedTaskProgress } =
+const { taskProgressSessions, activeTaskCount, openTaskProgress, clearFinishedTaskProgress } =
   useWorkspaceContext();
 const panelOpen = ref(false);
 
@@ -14,13 +14,6 @@ const finishedCount = computed(
     taskProgressSessions.value.filter(
       session => session.state.status !== 'running' && session.state.status !== 'interrupted'
     ).length
-);
-
-const visible = computed(
-  () =>
-    taskProgressSessions.value.length > 0 &&
-    (!taskProgress.open ||
-      taskProgressSessions.value.some(session => session.id !== activeSessionId.value))
 );
 
 function kindLabel(session: TaskProgressSession) {
@@ -53,7 +46,7 @@ function togglePanel() {
 
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="task-bubble-root">
+    <div class="task-bubble-root">
       <div v-if="panelOpen" class="task-bubble-backdrop" role="presentation" @click.stop="panelOpen = false"></div>
       <section
         v-if="panelOpen"
@@ -92,7 +85,7 @@ function togglePanel() {
           </button>
           <p v-if="!taskProgressSessions.length" class="task-bubble-empty">{{ t('dlg.task.bubbleEmpty') }}</p>
         </div>
-        <p class="task-bubble-hint">{{ t('dlg.task.bubbleHint') }}</p>
+        <p v-if="taskProgressSessions.length" class="task-bubble-hint">{{ t('dlg.task.bubbleHint') }}</p>
       </section>
       <button
         class="task-bubble"

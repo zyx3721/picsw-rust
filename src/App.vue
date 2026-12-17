@@ -51,7 +51,7 @@ onMounted(async () => {
   unlistenCloseRequested = await getCurrentWindow().onCloseRequested(event => {
     event.preventDefault();
     if (closeAction.value === 'tray') {
-      void invoke('hide_main_window');
+      hideToTray();
       return;
     }
     if (closeAction.value === 'quit') {
@@ -66,6 +66,12 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', applyWorkspaceScale);
 });
 
+/// 隐藏到托盘前把执行窗口收进右下角气泡，重新打开时不再直接弹出任务窗口
+function hideToTray() {
+  minimizeTaskProgress();
+  void invoke('hide_main_window');
+}
+
 /// 关闭弹窗的选择：勾选「记住我的选择」时写入设置，之后同类关闭不再询问
 function applyCloseDecision(action: Exclude<CloseAction, 'ask'>, remember: boolean) {
   closeConfirmOpen.value = false;
@@ -74,7 +80,7 @@ function applyCloseDecision(action: Exclude<CloseAction, 'ask'>, remember: boole
     void invoke('exit_app');
     return;
   }
-  void invoke('hide_main_window');
+  hideToTray();
 }
 
 const {
