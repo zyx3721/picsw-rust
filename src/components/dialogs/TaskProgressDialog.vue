@@ -8,10 +8,14 @@ import { t } from '../../i18n';
 
 const { taskProgress, closeTaskProgress, minimizeTaskProgress, resumeTaskProgress, cancelTaskProgress } = useWorkspaceContext();
 
+const imageProgress = computed(() => ({
+  current: taskProgress.documents.reduce((sum, document) => sum + document.processed_images, 0),
+  total: taskProgress.documents.reduce((sum, document) => sum + document.total_images, 0),
+}));
 const progressPercent = computed(() => {
-  const totalImages = taskProgress.documents.reduce((sum, document) => sum + document.total_images, 0);
-  const processedImages = taskProgress.documents.reduce((sum, document) => sum + document.processed_images, 0);
-  if (totalImages > 0) return Math.min(100, Math.round((processedImages / totalImages) * 100));
+  if (imageProgress.value.total > 0) {
+    return Math.min(100, Math.round((imageProgress.value.current / imageProgress.value.total) * 100));
+  }
   if (!taskProgress.total) return 0;
   return Math.min(100, Math.round((taskProgress.current / taskProgress.total) * 100));
 });
@@ -96,7 +100,10 @@ function documentCountLabel(document: TaskDocumentProgress) {
           <XCircle v-else :size="24" />
         </div>
         <h2 id="task-progress-title">{{ taskProgress.title }}</h2>
-        <span class="task-progress-total">{{ t('dlg.task.progress', { current: taskProgress.current, total: taskProgress.total }) }}</span>
+        <div class="task-progress-counts">
+          <span class="task-progress-total">{{ t('dlg.task.progress', { current: taskProgress.current, total: taskProgress.total }) }}</span>
+          <span class="task-progress-total">{{ t('dlg.task.progressImages', { current: imageProgress.current, total: imageProgress.total }) }}</span>
+        </div>
       </div>
       <div class="dialog-copy">
         <p>{{ taskProgress.message }}</p>

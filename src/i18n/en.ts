@@ -312,6 +312,7 @@ export const en: Record<keyof typeof zh, string> = {
   'dlg.delete.confirm': 'Delete',
 
   'dlg.task.progress': 'Documents {current} / {total}',
+  'dlg.task.progressImages': 'Images {current} / {total}',
   'dlg.task.successCount': 'Success {count}',
   'dlg.task.partialCount': 'Partial {count}',
   'dlg.task.failedCount': 'Failed {count}',

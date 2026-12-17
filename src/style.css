@@ -3090,9 +3090,15 @@ th {
 .task-progress-head {
   width: 100%;
 }
+.task-progress-counts {
+  margin-left: auto;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  flex-shrink: 0;
+}
 .task-progress-total {
   flex-shrink: 0;
-  margin-left: auto;
   padding: 4px 9px;
   border-radius: 999px;
   background: var(--surface-muted);
