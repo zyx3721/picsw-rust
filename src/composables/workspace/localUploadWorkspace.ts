@@ -44,7 +44,7 @@ type LocalUploadWorkspaceDeps = {
   loadRecords: () => Promise<void>;
   typeLabel: (value: string) => string;
   loading: Ref<boolean>;
-  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; taskId?: number; taskKind?: TaskKind }) => void;
+  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; imageTotal?: number; taskId?: number; taskKind?: TaskKind }) => void;
   updateTaskProgress: (input: {
     message?: string;
     detail?: string;
@@ -590,6 +590,7 @@ export function useWorkspaceLocalUpload({
       message: t('msg.local.creating'),
       detailKey: 'msg.local.progressDetail',
       detailParams: { documents: localDocuments.value.length, images: localMatchedCount.value },
+      imageTotal: localTotalImageReferences(),
       total: localDocuments.value.length,
     });
     try {
@@ -635,6 +636,7 @@ export function useWorkspaceLocalUpload({
       taskKind: 'localUpload',
       title: t('msg.local.progressTitle'),
       message: t('msg.taskResuming'),
+      imageTotal: localTotalImageReferences(),
       total: Math.max(localDocuments.value.length, 1),
     });
     try {
@@ -803,6 +805,7 @@ export function useWorkspaceLocalUpload({
       message: t('msg.convert.progressRestoring'),
       detailKey: 'msg.convert.progressRestored',
       detailParams: { count: localDocuments.value.length },
+      imageTotal: localTotalImageReferences(),
       total: Math.max(localDocuments.value.length, 1),
     });
     void pollLocalUploadTask(state.activeTaskId, 0)
@@ -821,6 +824,9 @@ export function useWorkspaceLocalUpload({
         loading.value = false;
       });
     return 'localUpload';
+  }
+  function localTotalImageReferences() {
+    return localDocuments.value.reduce((sum, document) => sum + extractMarkdownImages(document.content).length, 0);
   }
   function localReferenceSources(content: string) {
     const sources: string[] = [];

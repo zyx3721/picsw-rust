@@ -11,6 +11,7 @@ type StartTaskInput = {
   detail?: string;
   detailKey?: string;
   detailParams?: TaskTextParams;
+  imageTotal?: number;
   taskId?: number;
   taskKind?: TaskKind;
 };
@@ -44,6 +45,7 @@ function emptyTaskState(): TaskProgressState {
     detail: '',
     detailKey: '',
     detailParams: {},
+    imageTotal: 0,
     current: 0,
     total: 0,
     success: 0,
@@ -154,6 +156,7 @@ export function useTaskProgress() {
       detail: input.detail || '',
       detailKey: input.detailKey || '',
       detailParams: input.detailParams || {},
+      imageTotal: input.imageTotal || 0,
       current: 0,
       total: input.total,
       success: 0,

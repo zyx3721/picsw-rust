@@ -41,7 +41,7 @@ type DownloadWorkspaceDeps = {
   showMessage: (text: string) => void;
   showError: (text: string) => void;
   loading: Ref<boolean>;
-  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; taskId?: number; taskKind?: TaskKind }) => void;
+  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; imageTotal?: number; taskId?: number; taskKind?: TaskKind }) => void;
   updateTaskProgress: (input: {
     message?: string;
     detail?: string;
@@ -164,6 +164,10 @@ export function useWorkspaceDownload({
     } catch {
       // 本地存储不可用时任务仍由后端继续执行
     }
+  }
+
+  function downloadTotalImageReferences() {
+    return downloadDocuments.value.reduce((sum, document) => sum + document.images.length, 0);
   }
 
   function applyPersistedItems(items?: DownloadImageItem[]) {
@@ -453,6 +457,7 @@ export function useWorkspaceDownload({
       message: t('msg.download.creating'),
       detailKey: 'msg.download.progressDetail',
       detailParams: { documents: groups.length, images: totalImages },
+      imageTotal: downloadTotalImageReferences(),
       total: groups.length,
     });
     updateTaskProgress({ documents: progressDocuments.map(document => ({ ...document })) });
@@ -482,6 +487,7 @@ export function useWorkspaceDownload({
       taskKind: 'download',
       title: t('msg.download.progressTitle'),
       message: t('msg.taskResuming'),
+      imageTotal: downloadTotalImageReferences(),
       total: Math.max(downloadDocuments.value.length, 1),
     });
     try {
@@ -559,6 +565,7 @@ export function useWorkspaceDownload({
       message: t('msg.convert.progressRestoring'),
       detailKey: 'msg.convert.progressRestored',
       detailParams: { count: downloadDocuments.value.length },
+      imageTotal: downloadTotalImageReferences(),
       total: Math.max(downloadDocuments.value.length, 1),
     });
     void pollDownloadTask(state.activeTaskId, 0)

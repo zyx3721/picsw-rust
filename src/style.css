@@ -3352,6 +3352,18 @@ th {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+.task-progress-image-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.task-progress-image-stats .app-tooltip-trigger {
+  display: inline-flex;
+  align-items: center;
+}
+.task-progress-image-sep {
+  color: var(--faint);
+}
 .task-progress-docs {
   display: grid;
   gap: 8px;

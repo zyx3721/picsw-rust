@@ -15,6 +15,7 @@ const imageProgress = computed(() => ({
   current: taskProgress.documents.reduce((sum, document) => sum + document.processed_images, 0),
   total: taskProgress.documents.reduce((sum, document) => sum + document.total_images, 0),
 }));
+const imageTotalReferences = computed(() => Math.max(taskProgress.imageTotal, imageProgress.value.total));
 const progressPercent = computed(() => {
   if (imageProgress.value.total > 0) {
     return Math.min(100, Math.round((imageProgress.value.current / imageProgress.value.total) * 100));
@@ -105,7 +106,20 @@ function documentCountLabel(document: TaskDocumentProgress) {
         <h2 id="task-progress-title">{{ taskTitle }}</h2>
         <div class="task-progress-counts">
           <span class="task-progress-total">{{ t('dlg.task.progress', { current: taskProgress.current, total: taskProgress.total }) }}</span>
-          <span class="task-progress-total">{{ t('dlg.task.progressImages', { current: imageProgress.current, total: imageProgress.total }) }}</span>
+          <span class="task-progress-total task-progress-image-stats">
+            <span>{{ t('dlg.task.imageCounts') }}</span>
+            <AppTooltip :label="t('dlg.task.imageProcessed')" wrap center>
+              <span class="task-progress-image-value">{{ imageProgress.current }}</span>
+            </AppTooltip>
+            <span class="task-progress-image-sep">/</span>
+            <AppTooltip :label="t('dlg.task.imageDeduped')" wrap center>
+              <span class="task-progress-image-value">{{ imageProgress.total }}</span>
+            </AppTooltip>
+            <span class="task-progress-image-sep">/</span>
+            <AppTooltip :label="t('dlg.task.imageTotal')" wrap center>
+              <span class="task-progress-image-value">{{ imageTotalReferences }}</span>
+            </AppTooltip>
+          </span>
         </div>
       </div>
       <div class="dialog-copy">

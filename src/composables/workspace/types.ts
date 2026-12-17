@@ -219,6 +219,7 @@ export type TaskProgressState = {
   detail: string;
   detailKey: string;
   detailParams: Record<string, string | number>;
+  imageTotal: number;
   current: number;
   total: number;
   success: number;

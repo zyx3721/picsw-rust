@@ -41,7 +41,7 @@ type ConvertWorkspaceDeps = {
   loadRecords: () => Promise<void>;
   typeLabel: (value: string) => string;
   loading: Ref<boolean>;
-  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; taskId?: number; taskKind?: TaskKind }) => void;
+  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; imageTotal?: number; taskId?: number; taskKind?: TaskKind }) => void;
   updateTaskProgress: (input: {
     message?: string;
     detail?: string;
@@ -567,6 +567,7 @@ export function useWorkspaceConvert({
       message: t('msg.convert.progressRestoring'),
       detailKey: 'msg.convert.progressRestored',
       detailParams: { count: batchFiles.value.length },
+      imageTotal: totalImages.value,
       total: Math.max(batchFiles.value.length, 1),
     });
     void pollConvertTask(state.activeTaskId, 0)
@@ -595,6 +596,7 @@ export function useWorkspaceConvert({
       message: t('msg.convert.creating'),
       detailKey: 'msg.convert.progressDetail',
       detailParams: { documents: batchFiles.value.length, images: totalImages.value },
+      imageTotal: totalImages.value,
       total: batchFiles.value.length,
     });
     try {
@@ -634,6 +636,7 @@ export function useWorkspaceConvert({
       taskKind: 'convert',
       title: t('msg.convert.progressTitle'),
       message: t('msg.taskResuming'),
+      imageTotal: totalImages.value,
       total: Math.max(batchFiles.value.length, 1),
     });
     try {

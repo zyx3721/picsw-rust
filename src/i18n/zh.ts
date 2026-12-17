@@ -324,7 +324,10 @@ export const zh = {
   'dlg.delete.confirm': '删除',
 
   'dlg.task.progress': '文档 {current} / {total}',
-  'dlg.task.progressImages': '图片 {current} / {total}',
+  'dlg.task.imageCounts': '图片',
+  'dlg.task.imageProcessed': '已处理数',
+  'dlg.task.imageDeduped': '去重数',
+  'dlg.task.imageTotal': '总数',
   'dlg.task.successCount': '成功 {count}',
   'dlg.task.partialCount': '部分 {count}',
   'dlg.task.failedCount': '失败 {count}',
