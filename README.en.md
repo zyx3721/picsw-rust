@@ -53,6 +53,7 @@ Your documents, conversion history and image-host credentials stay on your own d
   - A new "Choose Folder" entry imports `.md` files from the current folder only or recursively from subfolders, up to 100 documents at a time.
   - Importing the same path again is skipped; documents with the same filename in different subfolders are kept and show their relative paths; queue items can be removed one by one or cleared all at once, and the queue cannot be edited while a task is running.
   - After conversion you can preview or download documents individually, or use "Download All Results" to export them with their relative folder structure.
+  - Documents imported from a folder have an "Open File Location" button that reveals the original file in the system file manager.
   - "Replace All" below it writes the converted results back to documents imported from a folder; files added by file picker, drag-and-drop or paste have no source path and are skipped with a notice.
   - Backing up originals as `.bak` is optional and off by default.
   - A single image failure does not abort the document: failed images keep their original URLs and are listed in the document card, and the document is marked "partially done"; only a document whose images all fail is marked failed.

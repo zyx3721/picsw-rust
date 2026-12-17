@@ -35,6 +35,7 @@ const {
   removeBatchFile,
   clearBatchFiles,
   statusLabel,
+  revealSourceFile,
   downloadFile,
   togglePreview,
   changedLines,
@@ -147,6 +148,11 @@ function closeReplaceConfirm() {
           </AppTooltip>
         </div>
         <div class="row-actions">
+          <AppTooltip v-if="file.sourcePath" :label="t('convert.revealFile')" wrap center>
+            <button class="ghost icon-only" type="button" @click="revealSourceFile(file)">
+              <FolderOpen :size="17" />
+            </button>
+          </AppTooltip>
           <button
             class="ghost icon-only"
             type="button"

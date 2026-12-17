@@ -297,6 +297,7 @@ analyzeBatch,
   confirmGithubProxyConvert,
   togglePreview,
   changedLines,
+  revealSourceFile,
   downloadFile,
   downloadAll,
   openReplaceConfirm,
@@ -348,7 +349,7 @@ provideWorkspace({
   syncHistoryOpen, syncHistoryLoading, syncHistory, selectedRevisionSha, revisionPreview, revisionPreviewLoading, revisionError, restoringRevision,
   toggleSyncHistory, selectRevision, restoreRevision, updateStatus, updateVersion, updateProgress, updateNotes, lastCheckAt, showUpToDate, autoCheckUpdate, setAutoCheckUpdate, checkUpdate, startUpdate, applyUpdate, openUpdatePackage, closeAction, setCloseAction,
 analyzeBatch, convertBatch, analyzeLocalBatch, uploadLocalBatch, closeGithubProxyDialog, confirmGithubProxyConvert,
-  togglePreview, changedLines, downloadFile, downloadAll, openReplaceConfirm, replaceAll, downloadLocalFile, downloadAllLocalFiles, loadRecords,
+  togglePreview, changedLines, revealSourceFile, downloadFile, downloadAll, openReplaceConfirm, replaceAll, downloadLocalFile, downloadAllLocalFiles, loadRecords,
   openRecordDetail, closeRecordDetail, deleteRecords, resetLocalUploadForm, clearWorkspaceDrafts,
 });
 

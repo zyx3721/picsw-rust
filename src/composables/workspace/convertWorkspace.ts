@@ -1,5 +1,6 @@
 import { computed, reactive, ref, type Ref } from 'vue';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { createClientId } from './api';
 import { isGithubImageURL, normalizeProxyURL, withGithubProxy } from './imageProxy';
 import type { BatchFile, BatchFileSource, ConversionRecord, ConversionTask, MarkdownImage, PicbedConfig, ReplaceMarkdownResponse, ReplaceMarkdownResult, ScannedMarkdown, TaskDocumentProgress, TaskKind, TaskProgressStatus } from './types';
@@ -675,6 +676,15 @@ export function useWorkspaceConvert({
     activeTaskId = 0;
     persistConvertWorkspace(0);
   }
+  async function revealSourceFile(file: BatchFile) {
+    const path = file.sourcePath || '';
+    if (!path) return;
+    try {
+      await revealItemInDir(path);
+    } catch (err) {
+      showError(err instanceof Error ? err.message : typeof err === 'string' && err ? err : t('msg.convert.revealFailed'));
+    }
+  }
   async function downloadFile(file: BatchFile) {
     if (!file.convertedContent) return;
     try {
@@ -866,6 +876,7 @@ export function useWorkspaceConvert({
     convertBatch,
     closeGithubProxyDialog,
     confirmGithubProxyConvert,
+    revealSourceFile,
     downloadFile,
     downloadAll,
     openReplaceConfirm,
