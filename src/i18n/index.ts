@@ -44,11 +44,12 @@ export function getLocale(): Locale {
   return locale.value;
 }
 
-/// 按当前界面语言格式化日期时间，避免跟随系统语言产生混排
+/// 统一格式化为 YYYY/MM/DD HH:mm:ss，保持中英文一致且不换行
 export function formatDateTime(value: string | number | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString(locale.value === 'zh' ? 'zh-CN' : 'en-US');
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 /// 切换界面语言并持久化偏好

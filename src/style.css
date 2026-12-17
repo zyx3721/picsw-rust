@@ -2498,11 +2498,61 @@ table {
 .records-table-wrap th,
 .records-table-wrap td {
   text-align: center;
+  white-space: nowrap;
+}
+.records-table-wrap table {
+  table-layout: fixed;
+  min-width: 1000px;
+}
+.records-table-wrap td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.records-table-wrap .record-select-col {
+  width: 56px;
+  min-width: 0;
+}
+.records-table-wrap .record-images-col {
+  width: 84px;
+}
+.records-table-wrap .record-time-col {
+  width: 190px;
+}
+.records-table-wrap td:last-child {
+  font-variant-numeric: tabular-nums;
 }
 .records-table-wrap {
   max-height: calc(45px + 15 * 49px);
   overflow: auto;
   scrollbar-width: none;
+}
+.records-table-wrap .record-file-tooltip {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.record-file-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.records-measure-layer {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.records-measure-header {
+  font-size: 13px;
+  font-weight: 700;
+}
+.records-measure-cell {
+  font-size: 16px;
+  font-weight: 400;
 }
 .records-table-wrap::-webkit-scrollbar {
   width: 0;
@@ -2995,6 +3045,7 @@ th {
   border-radius: 999px;
   padding: 0 10px;
   font-weight: 800;
+  white-space: nowrap;
 }
 .status.success {
   background: var(--success-soft);

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { ChevronDown, Download, FileText, RefreshCw, Search, Trash2, X } from 'lucide-vue-next';
+import AppTooltip from '../AppTooltip.vue';
 import DateRangePanel from '../DateRangePanel.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import { formatDateTime, t } from '../../i18n';
@@ -24,6 +25,12 @@ const openFilterDropdown = ref<RecordFilterName | ''>('');
 const selectedRecordCount = computed(() => selectedRecordIds.value.length);
 const sourceOptions = computed(() => Array.from(new Set(records.value.map(record => record.source_picbed))));
 const targetOptions = computed(() => Array.from(new Set(records.value.map(record => record.target_picbed))));
+const measureHeaderRef = ref<HTMLElement | null>(null);
+const measureCellRef = ref<HTMLElement | null>(null);
+const measureStatusRef = ref<HTMLElement | null>(null);
+const sourceColumnWidth = ref(160);
+const targetColumnWidth = ref(96);
+const statusColumnWidth = ref(164);
 
 function recordStatusLabel(status: string) {
   if (status === 'success') return t('records.statusSuccess');
@@ -31,6 +38,55 @@ function recordStatusLabel(status: string) {
   if (status === 'skipped') return t('records.statusSkipped');
   return t('records.statusFailed');
 }
+
+const columnMeasureLabels = computed(() => ({
+  headers: [t('records.colSource'), t('records.colTarget'), t('records.colStatus')],
+  sources: records.value.map(record => typeLabel(record.source_picbed)),
+  targets: records.value.map(record => typeLabel(record.target_picbed)),
+  statuses: records.value.map(record => recordStatusLabel(record.status)),
+}));
+
+/// 按当前记录与语言测量源图床、目标图床、状态三列刚好容纳最长内容的宽度
+function updateColumnWidths() {
+  const headerEl = measureHeaderRef.value;
+  const cellEl = measureCellRef.value;
+  const statusEl = measureStatusRef.value;
+  if (!headerEl || !cellEl || !statusEl) return;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const headerStyle = getComputedStyle(headerEl);
+  const cellStyle = getComputedStyle(cellEl);
+  const statusStyle = getComputedStyle(statusEl);
+  const measureText = (text: string, style: CSSStyleDeclaration) => {
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return context.measureText(text).width;
+  };
+  const labels = columnMeasureLabels.value;
+  const statusPadding = parseFloat(statusStyle.paddingLeft) + parseFloat(statusStyle.paddingRight);
+  const columnPadding = 28;
+  const extraSpace = 8;
+  const headerWidth = (text: string) => measureText(text, headerStyle);
+  const cellWidth = (text: string) => measureText(text, cellStyle);
+  const statusWidth = (text: string) => measureText(text, statusStyle) + statusPadding;
+  sourceColumnWidth.value = Math.ceil(
+    Math.max(headerWidth(labels.headers[0]), ...labels.sources.map(cellWidth)) + columnPadding + extraSpace
+  );
+  targetColumnWidth.value = Math.ceil(
+    Math.max(headerWidth(labels.headers[1]), ...labels.targets.map(cellWidth)) + columnPadding + extraSpace
+  );
+  statusColumnWidth.value = Math.ceil(
+    Math.max(headerWidth(labels.headers[2]), ...labels.statuses.map(statusWidth)) + columnPadding + extraSpace
+  );
+}
+
+watch(columnMeasureLabels, async () => {
+  await nextTick();
+  updateColumnWidths();
+});
+onMounted(() => {
+  void nextTick().then(updateColumnWidths);
+});
 
 async function refreshRecords() {
   try {
@@ -401,6 +457,15 @@ function hideUrlTooltip() {
   </div>
   <div class="table-wrap records-table-wrap">
     <table>
+      <colgroup>
+        <col class="record-select-col" />
+        <col class="record-file-col" />
+        <col :style="{ width: `${sourceColumnWidth}px` }" />
+        <col :style="{ width: `${targetColumnWidth}px` }" />
+        <col :style="{ width: `${statusColumnWidth}px` }" />
+        <col class="record-images-col" />
+        <col class="record-time-col" />
+      </colgroup>
       <thead>
         <tr>
           <th class="record-select-col">
@@ -432,7 +497,11 @@ function hideUrlTooltip() {
               />
             </label>
           </td>
-          <td>{{ record.original_filename }}</td>
+          <td>
+            <AppTooltip class="record-file-tooltip" :label="record.original_filename" wrap center>
+              <span class="record-file-name">{{ record.original_filename }}</span>
+            </AppTooltip>
+          </td>
           <td>{{ typeLabel(record.source_picbed) }}</td>
           <td>{{ typeLabel(record.target_picbed) }}</td>
           <td>
@@ -446,6 +515,11 @@ function hideUrlTooltip() {
   </div>
   <p v-if="records.length === 0" class="empty">{{ t('records.empty') }}</p>
   <p v-else-if="filteredRecords.length === 0" class="empty">{{ t('records.noMatch') }}</p>
+  <div class="records-measure-layer" aria-hidden="true">
+    <span ref="measureHeaderRef" class="records-measure-header"></span>
+    <span ref="measureCellRef" class="records-measure-cell"></span>
+    <span ref="measureStatusRef" class="status"></span>
+  </div>
 </section>
 
 <div v-if="recordDetailOpen && recordDetail" class="modal-backdrop" role="presentation" @click.self="closeRecordDetail">
