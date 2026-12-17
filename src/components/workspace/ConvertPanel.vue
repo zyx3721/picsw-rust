@@ -261,7 +261,7 @@ function closeReplaceConfirm() {
       <button class="secondary" type="button" :disabled="!downloadableCount || loading" @click="downloadAll">
         <Download :size="18" />{{ t('common.downloadAll') }}
       </button>
-      <AppTooltip class="replace-tooltip" :label="t('convert.replaceAllHint')" wrap>
+      <AppTooltip class="replace-tooltip" :label="t('convert.replaceAllHint')" wrap center>
         <button
           class="secondary replace-button"
           type="button"

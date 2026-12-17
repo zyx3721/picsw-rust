@@ -105,7 +105,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
         <span :style="{ width: progressPercent + '%' }"></span>
       </div>
       <div class="task-progress-stats">
-        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap center>
           <button
             class="task-progress-stat"
             type="button"
@@ -117,7 +117,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
             {{ t('dlg.task.successCount', { count: taskProgress.success }) }}
           </button>
         </AppTooltip>
-        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap center>
           <button
             class="task-progress-stat"
             type="button"
@@ -129,7 +129,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
             {{ t('dlg.task.partialCount', { count: taskProgress.partial }) }}
           </button>
         </AppTooltip>
-        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap center>
           <button
             class="task-progress-stat"
             type="button"
@@ -141,7 +141,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
             {{ t('dlg.task.failedCount', { count: taskProgress.failed }) }}
           </button>
         </AppTooltip>
-        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap center>
           <button
             class="task-progress-stat"
             type="button"
@@ -157,8 +157,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
       <div v-if="taskProgress.documents.length" class="task-progress-docs" aria-live="polite">
         <div class="task-progress-docs-head">
           <span>{{ t('dlg.task.docsTitle') }}</span>
-          <span v-if="documentFilter !== 'all'" class="task-progress-filter-hint">{{ t('dlg.task.filterHint') }}</span>
-          <span v-else-if="runningDocumentCount > 0" class="task-progress-docs-running">
+          <span v-if="runningDocumentCount > 0" class="task-progress-docs-running">
             {{ t('dlg.task.docsRunning', { count: runningDocumentCount }) }}
           </span>
         </div>

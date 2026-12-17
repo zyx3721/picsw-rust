@@ -3089,11 +3089,6 @@ th {
   background: #e0f2fe;
   border-color: #bae6fd;
 }
-.task-progress-filter-hint {
-  color: var(--primary-strong);
-  font-size: 11.5px;
-  font-weight: 700;
-}
 .task-progress-doc-empty {
   margin: 0;
   padding: 14px 8px;
@@ -3594,8 +3589,9 @@ th {
   white-space: pre-wrap;
 }
 .app-tooltip-bubble.center {
-  max-width: none;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  white-space: normal;
 }
 
 /* 错误信息省略显示 */

@@ -34,6 +34,10 @@ async function showTooltip() {
   const bubble = bubbleRef.value;
   if (!bubble) return;
   const height = bubble.offsetHeight;
+  const width = bubble.offsetWidth;
+  const constrainedLeft = props.center
+    ? Math.min(window.innerWidth - 8 - width / 2, Math.max(8 + width / 2, rect.left + rect.width / 2))
+    : left;
   const fitsAbove = rect.top - gap - height >= 8;
   const fitsBelow = rect.bottom + gap + height <= window.innerHeight - 8;
   let placement: TooltipPlacement = 'top';
@@ -45,7 +49,7 @@ async function showTooltip() {
   } else if (!fitsAbove) {
     top = Math.max(Math.min(top, window.innerHeight - 8), Math.min(8 + height, window.innerHeight - 8));
   }
-  tooltip.value = { open: true, top, left, placement };
+  tooltip.value = { open: true, top, left: constrainedLeft, placement };
 }
 
 function hideTooltip() {
