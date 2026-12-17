@@ -261,15 +261,16 @@ function closeReplaceConfirm() {
       <button class="secondary" type="button" :disabled="!downloadableCount || loading" @click="downloadAll">
         <Download :size="18" />{{ t('common.downloadAll') }}
       </button>
-      <button
-        class="secondary replace-button"
-        type="button"
-        :disabled="loading || replacing || !replaceableCount"
-        :title="t('convert.replaceAllHint')"
-        @click="openReplaceConfirm"
-      >
-        <FileCheck2 :size="18" />{{ t('convert.replaceAll') }}
-      </button>
+      <AppTooltip class="replace-tooltip" :label="t('convert.replaceAllHint')" wrap>
+        <button
+          class="secondary replace-button"
+          type="button"
+          :disabled="loading || replacing || !replaceableCount"
+          @click="openReplaceConfirm"
+        >
+          <FileCheck2 :size="18" />{{ t('convert.replaceAll') }}
+        </button>
+      </AppTooltip>
     </div>
   </div>
   <Teleport to="body">
@@ -299,9 +300,8 @@ function closeReplaceConfirm() {
     </div>
     <div v-if="replaceConfirmOpen" class="modal-backdrop" role="presentation" @click.self="closeReplaceConfirm">
       <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="replace-title">
-        <div class="dialog-head">
-          <div class="dialog-icon"><FileCheck2 :size="22" /></div>
-          <h2 id="replace-title">{{ t('convert.replaceTitle') }}</h2>
+        <div class="sync-dialog-head">
+          <h2 id="replace-title" class="danger"><FileCheck2 :size="20" />{{ t('convert.replaceTitle') }}</h2>
         </div>
         <div class="dialog-copy">
           <p>{{ t('convert.replaceDesc', { count: replaceableCount, skipped: replaceSkippedCount }) }}</p>

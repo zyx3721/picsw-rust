@@ -315,6 +315,8 @@ export const en: Record<keyof typeof zh, string> = {
   'dlg.task.partialCount': 'Partial {count}',
   'dlg.task.failedCount': 'Failed {count}',
   'dlg.task.skippedCount': 'Skipped {count}',
+  'dlg.task.filterHint': 'Click to show matching documents; click again to clear the filter',
+  'dlg.task.filterEmpty': 'No documents with this status',
   'dlg.task.backgroundHint': 'The task runs in the background; minimizing to tray won\'t interrupt it, but quitting the app will',
   'dlg.task.docsTitle': 'Document image progress',
   'dlg.task.docsRunning': '{count} processing',

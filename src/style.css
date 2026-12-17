@@ -1399,6 +1399,13 @@ svg {
   height: 16px;
   color: var(--primary-strong);
 }
+.sync-dialog-head h2.danger {
+  background: rgba(180, 35, 24, 0.09);
+  color: var(--danger);
+}
+.sync-dialog-head h2.danger svg {
+  color: var(--danger);
+}
 .sync-dialog-head .icon-only {
   width: 32px;
   min-height: 32px;
@@ -1849,6 +1856,13 @@ svg {
   background: var(--danger-soft);
   border-color: var(--danger);
 }
+.replace-tooltip {
+  display: block;
+  cursor: pointer;
+}
+.replace-tooltip > button {
+  width: 100%;
+}
 .ghost {
   background: transparent;
   color: var(--muted);
@@ -1945,7 +1959,8 @@ svg {
   flex-wrap: wrap;
 }
 .upload-actions .upload-control {
-  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
 }
 .folder-control {
   padding: 0 14px;
@@ -3021,7 +3036,14 @@ th {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
-.task-progress-stats span {
+.task-progress-stats .app-tooltip-trigger {
+  display: block;
+  cursor: pointer;
+}
+.task-progress-stats .app-tooltip-trigger > .task-progress-stat {
+  width: 100%;
+}
+.task-progress-stats .task-progress-stat {
   min-height: 38px;
   display: inline-flex;
   align-items: center;
@@ -3031,11 +3053,53 @@ th {
   background: var(--surface-muted);
   color: var(--muted);
   font-weight: 800;
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
-.task-progress-stats .task-progress-stat-skipped {
+.task-progress-stats .task-progress-stat:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+}
+.task-progress-stats .task-progress-stat.active {
+  border-color: currentColor;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.task-progress-stats .task-progress-stat[data-status='success'] {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: rgba(6, 118, 71, 0.28);
+}
+.task-progress-stats .task-progress-stat[data-status='partial'] {
+  color: var(--warning);
+  background: var(--warning-soft);
+  border-color: rgba(180, 83, 9, 0.28);
+}
+.task-progress-stats .task-progress-stat[data-status='failed'] {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: rgba(180, 35, 24, 0.28);
+}
+.task-progress-stats .task-progress-stat[data-status='skipped'] {
   color: #0369a1;
   background: #e0f2fe;
   border-color: #bae6fd;
+}
+.task-progress-filter-hint {
+  color: var(--primary-strong);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.task-progress-doc-empty {
+  margin: 0;
+  padding: 14px 8px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
 }
 .task-progress-head {
   width: 100%;
@@ -3778,6 +3842,10 @@ html.dark .sync-dialog-head h2.blue {
 html.dark .sync-dialog-head h2.blue svg {
   color: #60a5fa;
 }
+html.dark .sync-dialog-head h2.danger {
+  background: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+}
 html.dark .sync-dialog-error {
   color: #f87171;
 }
@@ -3897,7 +3965,16 @@ html.dark .github-proxy-icon {
 html.dark .task-progress-icon[data-status='interrupted'] {
   border-color: rgba(251, 191, 36, 0.35);
 }
-html.dark .task-progress-stats .task-progress-stat-skipped,
+html.dark .task-progress-stat[data-status='success'] {
+  border-color: rgba(74, 222, 128, 0.35);
+}
+html.dark .task-progress-stat[data-status='partial'] {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+html.dark .task-progress-stat[data-status='failed'] {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+html.dark .task-progress-stat[data-status='skipped'],
 html.dark .task-progress-doc[data-status='skipped'] .task-progress-doc-status {
   background: rgba(56, 189, 248, 0.14);
   color: #7dd3fc;

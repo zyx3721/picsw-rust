@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Ban, CheckCircle2, CircleAlert, LoaderCircle, Minimize2, XCircle } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import type { TaskDocumentProgress } from '../../composables/workspace/types';
@@ -35,9 +35,28 @@ const cancelLabel = computed(() => {
   if (taskProgress.taskKind === 'download') return t('dlg.task.cancelDownload');
   return t('dlg.task.cancel');
 });
-const runningDocumentCount = computed(
-  () => taskProgress.documents.filter(document => document.status === 'running').length
+type DocumentFilter = 'all' | 'success' | 'partial' | 'failed' | 'skipped';
+
+const documentFilter = ref<DocumentFilter>('all');
+const visibleDocuments = computed(() =>
+  documentFilter.value === 'all'
+    ? taskProgress.documents
+    : taskProgress.documents.filter(document => document.status === documentFilter.value)
 );
+const runningDocumentCount = computed(
+  () => visibleDocuments.value.filter(document => document.status === 'running').length
+);
+
+watch(
+  () => taskProgress.taskId,
+  () => {
+    documentFilter.value = 'all';
+  }
+);
+
+function toggleDocumentFilter(filter: Exclude<DocumentFilter, 'all'>) {
+  documentFilter.value = documentFilter.value === filter ? 'all' : filter;
+}
 
 function documentPercent(document: TaskDocumentProgress) {
   if (document.status === 'success' || document.status === 'skipped') return 100;
@@ -86,21 +105,66 @@ function documentCountLabel(document: TaskDocumentProgress) {
         <span :style="{ width: progressPercent + '%' }"></span>
       </div>
       <div class="task-progress-stats">
-        <span>{{ t('dlg.task.successCount', { count: taskProgress.success }) }}</span>
-        <span>{{ t('dlg.task.partialCount', { count: taskProgress.partial }) }}</span>
-        <span>{{ t('dlg.task.failedCount', { count: taskProgress.failed }) }}</span>
-        <span class="task-progress-stat-skipped">{{ t('dlg.task.skippedCount', { count: taskProgress.skipped }) }}</span>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+          <button
+            class="task-progress-stat"
+            type="button"
+            data-status="success"
+            :class="{ active: documentFilter === 'success' }"
+            :aria-pressed="documentFilter === 'success'"
+            @click="toggleDocumentFilter('success')"
+          >
+            {{ t('dlg.task.successCount', { count: taskProgress.success }) }}
+          </button>
+        </AppTooltip>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+          <button
+            class="task-progress-stat"
+            type="button"
+            data-status="partial"
+            :class="{ active: documentFilter === 'partial' }"
+            :aria-pressed="documentFilter === 'partial'"
+            @click="toggleDocumentFilter('partial')"
+          >
+            {{ t('dlg.task.partialCount', { count: taskProgress.partial }) }}
+          </button>
+        </AppTooltip>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+          <button
+            class="task-progress-stat"
+            type="button"
+            data-status="failed"
+            :class="{ active: documentFilter === 'failed' }"
+            :aria-pressed="documentFilter === 'failed'"
+            @click="toggleDocumentFilter('failed')"
+          >
+            {{ t('dlg.task.failedCount', { count: taskProgress.failed }) }}
+          </button>
+        </AppTooltip>
+        <AppTooltip :label="t('dlg.task.filterHint')" wrap>
+          <button
+            class="task-progress-stat"
+            type="button"
+            data-status="skipped"
+            :class="{ active: documentFilter === 'skipped' }"
+            :aria-pressed="documentFilter === 'skipped'"
+            @click="toggleDocumentFilter('skipped')"
+          >
+            {{ t('dlg.task.skippedCount', { count: taskProgress.skipped }) }}
+          </button>
+        </AppTooltip>
       </div>
       <div v-if="taskProgress.documents.length" class="task-progress-docs" aria-live="polite">
         <div class="task-progress-docs-head">
           <span>{{ t('dlg.task.docsTitle') }}</span>
-          <span v-if="runningDocumentCount > 0" class="task-progress-docs-running">
+          <span v-if="documentFilter !== 'all'" class="task-progress-filter-hint">{{ t('dlg.task.filterHint') }}</span>
+          <span v-else-if="runningDocumentCount > 0" class="task-progress-docs-running">
             {{ t('dlg.task.docsRunning', { count: runningDocumentCount }) }}
           </span>
         </div>
         <div class="task-progress-doc-list">
           <div
-            v-for="document in taskProgress.documents"
+            v-for="document in visibleDocuments"
             :key="document.id"
             class="task-progress-doc"
             :data-status="document.status"
@@ -116,6 +180,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
               <span :style="{ width: documentPercent(document) + '%' }"></span>
             </div>
           </div>
+          <p v-if="!visibleDocuments.length" class="task-progress-doc-empty">{{ t('dlg.task.filterEmpty') }}</p>
         </div>
       </div>
       <p v-if="isRunning" class="task-progress-warning">{{ t('dlg.task.backgroundHint') }}</p>

@@ -313,6 +313,8 @@ export const zh = {
   'dlg.task.partialCount': '部分 {count}',
   'dlg.task.failedCount': '失败 {count}',
   'dlg.task.skippedCount': '跳过 {count}',
+  'dlg.task.filterHint': '点击查看对应文档，再次点击取消筛选',
+  'dlg.task.filterEmpty': '没有该状态的文档',
   'dlg.task.backgroundHint': '任务在后台执行；最小化到托盘不会中断进度，退出应用会中断当前进度',
   'dlg.task.docsTitle': '文档图片进度',
   'dlg.task.docsRunning': '{count} 个正在处理',
