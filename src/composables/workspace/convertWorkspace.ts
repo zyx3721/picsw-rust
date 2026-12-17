@@ -6,6 +6,7 @@ import { isGithubImageURL, normalizeProxyURL, withGithubProxy } from './imagePro
 import type { BatchFile, BatchFileSource, ConversionRecord, ConversionTask, MarkdownImage, PicbedConfig, ReplaceMarkdownResponse, ReplaceMarkdownResult, ScannedMarkdown, TaskDocumentProgress, TaskKind, TaskProgressStatus } from './types';
 import { t } from '../../i18n';
 import { localizeBackendText } from '../../i18n/errorText';
+import { taskFailureDetail } from './taskProgress';
 
 type WorkspaceRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 const CONVERT_WORKSPACE_STORAGE_KEY = 'picbed_convert_workspace';
@@ -40,10 +41,12 @@ type ConvertWorkspaceDeps = {
   loadRecords: () => Promise<void>;
   typeLabel: (value: string) => string;
   loading: Ref<boolean>;
-  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; taskId?: number; taskKind?: TaskKind }) => void;
+  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; taskId?: number; taskKind?: TaskKind }) => void;
   updateTaskProgress: (input: {
     message?: string;
     detail?: string;
+    detailKey?: string;
+    detailParams?: Record<string, string | number>;
     current?: number;
     total?: number;
     success?: number;
@@ -55,7 +58,7 @@ type ConvertWorkspaceDeps = {
     taskKind?: TaskKind;
     resumable?: boolean;
   }) => void;
-  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean; taskId?: number }) => void;
+  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; current?: number; resumable?: boolean; taskId?: number }) => void;
 };
 
 export function useWorkspaceConvert({
@@ -507,7 +510,7 @@ export function useWorkspaceConvert({
             taskId,
             status: 'interrupted',
             message,
-            detail: t('msg.taskInterruptedHint'),
+            detailKey: 'msg.taskInterruptedHint',
             current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
             resumable: data.resumable === true,
           });
@@ -529,7 +532,7 @@ export function useWorkspaceConvert({
             taskId,
             status: finalStatus,
             message,
-            detail: t('msg.convert.taskDoneHint'),
+            detailKey: 'msg.convert.taskDoneHint',
           });
           if (finalStatus === 'success') {
             if (data.task.partial > 0) showMessage(t('msg.convert.batchDonePartial', { success: convertedCount.value, partial: data.task.partial }));
@@ -562,7 +565,8 @@ export function useWorkspaceConvert({
       taskKind: 'convert',
       title: t('msg.convert.progressTitle'),
       message: t('msg.convert.progressRestoring'),
-      detail: t('msg.convert.progressRestored', { count: batchFiles.value.length }),
+      detailKey: 'msg.convert.progressRestored',
+      detailParams: { count: batchFiles.value.length },
       total: Math.max(batchFiles.value.length, 1),
     });
     void pollConvertTask(state.activeTaskId, 0)
@@ -573,7 +577,7 @@ export function useWorkspaceConvert({
           taskId: state.activeTaskId || undefined,
           status: 'failed',
           message: t('msg.convert.progressSyncFailed'),
-          detail: err instanceof Error ? err.message : t('msg.retryHint'),
+          ...taskFailureDetail(err),
         });
         showError(err instanceof Error ? err.message : t('msg.convert.progressSyncFailed'));
       })
@@ -589,7 +593,8 @@ export function useWorkspaceConvert({
       taskKind: 'convert',
       title: t('msg.convert.progressTitle'),
       message: t('msg.convert.creating'),
-      detail: t('msg.convert.progressDetail', { documents: batchFiles.value.length, images: totalImages.value }),
+      detailKey: 'msg.convert.progressDetail',
+      detailParams: { documents: batchFiles.value.length, images: totalImages.value },
       total: batchFiles.value.length,
     });
     try {
@@ -614,7 +619,7 @@ export function useWorkspaceConvert({
         taskId: activeTaskId || undefined,
         status: 'failed',
         message: activeTaskId ? t('msg.convert.progressSyncFailed') : t('msg.convert.batchFailed'),
-        detail: err instanceof Error ? err.message : t('msg.convert.batchFailedHint'),
+        ...taskFailureDetail(err, 'msg.convert.batchFailedHint'),
       });
       showError(err instanceof Error ? err.message : t('msg.convert.batchFailed'));
       await loadRecords();
@@ -639,7 +644,7 @@ export function useWorkspaceConvert({
         taskId,
         status: 'interrupted',
         message: t('msg.taskResumeFailed'),
-        detail: err instanceof Error ? err.message : t('msg.retryHint'),
+        ...taskFailureDetail(err),
         resumable: true,
       });
       showError(err instanceof Error ? err.message : t('msg.taskResumeFailed'));
@@ -655,7 +660,7 @@ export function useWorkspaceConvert({
         taskId,
         status: 'failed',
         message: t('msg.convert.progressSyncFailed'),
-        detail: err instanceof Error ? err.message : t('msg.retryHint'),
+        ...taskFailureDetail(err),
       });
       showError(err instanceof Error ? err.message : t('msg.convert.progressSyncFailed'));
     } finally {

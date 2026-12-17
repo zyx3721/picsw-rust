@@ -217,6 +217,8 @@ export type TaskProgressState = {
   title: string;
   message: string;
   detail: string;
+  detailKey: string;
+  detailParams: Record<string, string | number>;
   current: number;
   total: number;
   success: number;

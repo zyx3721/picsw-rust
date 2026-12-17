@@ -1,16 +1,21 @@
 import { computed, reactive, ref } from 'vue';
+import { t } from '../../i18n';
 import type { TaskKind, TaskProgressState, TaskProgressStatus } from './types';
+
+type TaskTextParams = Record<string, string | number>;
 
 type StartTaskInput = {
   title: string;
   message: string;
   total: number;
   detail?: string;
+  detailKey?: string;
+  detailParams?: TaskTextParams;
   taskId?: number;
   taskKind?: TaskKind;
 };
 
-type UpdateTaskInput = Partial<Pick<TaskProgressState, 'message' | 'detail' | 'current' | 'success' | 'partial' | 'failed' | 'skipped' | 'documents' | 'total' | 'taskId' | 'taskKind' | 'resumable'>> & {
+type UpdateTaskInput = Partial<Pick<TaskProgressState, 'message' | 'detail' | 'detailKey' | 'detailParams' | 'current' | 'success' | 'partial' | 'failed' | 'skipped' | 'documents' | 'total' | 'taskId' | 'taskKind' | 'resumable'>> & {
   status?: TaskProgressStatus;
 };
 
@@ -18,6 +23,8 @@ type FinishTaskInput = {
   status: Exclude<TaskProgressStatus, 'idle' | 'running'>;
   message: string;
   detail?: string;
+  detailKey?: string;
+  detailParams?: TaskTextParams;
   current?: number;
   resumable?: boolean;
   taskId?: number;
@@ -35,6 +42,8 @@ function emptyTaskState(): TaskProgressState {
     title: '',
     message: '',
     detail: '',
+    detailKey: '',
+    detailParams: {},
     current: 0,
     total: 0,
     success: 0,
@@ -60,6 +69,8 @@ function cloneState(state: TaskProgressState): TaskProgressState {
 function applyUpdate(state: TaskProgressState, input: UpdateTaskInput) {
   if (input.message !== undefined) state.message = input.message;
   if (input.detail !== undefined) state.detail = input.detail;
+  if (input.detailKey !== undefined) state.detailKey = input.detailKey;
+  if (input.detailParams !== undefined) state.detailParams = input.detailParams;
   if (input.current !== undefined) state.current = input.current;
   if (input.total !== undefined) state.total = input.total;
   if (input.success !== undefined) state.success = input.success;
@@ -141,6 +152,8 @@ export function useTaskProgress() {
       title: input.title,
       message: input.message,
       detail: input.detail || '',
+      detailKey: input.detailKey || '',
+      detailParams: input.detailParams || {},
       current: 0,
       total: input.total,
       success: 0,
@@ -187,6 +200,8 @@ export function useTaskProgress() {
     state.status = input.status;
     state.message = input.message;
     state.detail = input.detail || '';
+    state.detailKey = input.detailKey || '';
+    state.detailParams = input.detailParams || {};
     state.current = input.current ?? state.total;
     state.closable = true;
     state.resumable = input.resumable === true;
@@ -266,4 +281,22 @@ export function useTaskProgress() {
     clearFinishedTaskProgress,
     closeTaskProgress,
   };
+}
+
+/// 任务标题按任务类型实时取当前语言文案
+export function taskTitleText(taskKind: TaskKind, fallback: string) {
+  if (taskKind === 'convert') return t('msg.convert.progressTitle');
+  if (taskKind === 'localUpload') return t('msg.local.progressTitle');
+  if (taskKind === 'download') return t('msg.download.progressTitle');
+  return fallback;
+}
+
+/// 任务详情优先按文案键实时解析，原始错误文本保持原样
+export function taskDetailText(state: TaskProgressState) {
+  return state.detailKey ? t(state.detailKey, state.detailParams) : state.detail;
+}
+
+/// 将错误转换为任务详情：Error 保留原文，其他情况回退到指定文案键
+export function taskFailureDetail(error: unknown, fallbackKey = 'msg.retryHint') {
+  return error instanceof Error && error.message ? { detail: error.message } : { detailKey: fallbackKey };
 }

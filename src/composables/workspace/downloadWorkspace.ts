@@ -14,6 +14,7 @@ import type {
 } from './types';
 import { t } from '../../i18n';
 import { localizeBackendText } from '../../i18n/errorText';
+import { taskFailureDetail } from './taskProgress';
 
 type WorkspaceRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 
@@ -40,10 +41,12 @@ type DownloadWorkspaceDeps = {
   showMessage: (text: string) => void;
   showError: (text: string) => void;
   loading: Ref<boolean>;
-  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; taskId?: number; taskKind?: TaskKind }) => void;
+  startTaskProgress: (input: { title: string; message: string; total: number; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; taskId?: number; taskKind?: TaskKind }) => void;
   updateTaskProgress: (input: {
     message?: string;
     detail?: string;
+    detailKey?: string;
+    detailParams?: Record<string, string | number>;
     current?: number;
     total?: number;
     success?: number;
@@ -55,7 +58,7 @@ type DownloadWorkspaceDeps = {
     taskKind?: TaskKind;
     resumable?: boolean;
   }) => void;
-  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean; taskId?: number }) => void;
+  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; detailKey?: string; detailParams?: Record<string, string | number>; current?: number; resumable?: boolean; taskId?: number }) => void;
 };
 
 function decodeURIComponentSafe(value: string) {
@@ -383,7 +386,7 @@ export function useWorkspaceDownload({
             taskId,
             status: 'interrupted',
             message,
-            detail: t('msg.taskInterruptedHint'),
+            detailKey: 'msg.taskInterruptedHint',
             current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
             resumable: data.resumable === true,
           });
@@ -409,7 +412,7 @@ export function useWorkspaceDownload({
             taskId,
             status: data.task.failed > 0 ? 'failed' : 'success',
             message: localizeBackendText(data.task.message) || message,
-            detail: t('msg.download.taskDoneHint'),
+            detailKey: 'msg.download.taskDoneHint',
           });
           if (failed > 0 || data.task.failed > 0) showError(message);
           else showMessage(message);
@@ -448,7 +451,8 @@ export function useWorkspaceDownload({
       taskKind: 'download',
       title: t('msg.download.progressTitle'),
       message: t('msg.download.creating'),
-      detail: t('msg.download.progressDetail', { documents: groups.length, images: totalImages }),
+      detailKey: 'msg.download.progressDetail',
+      detailParams: { documents: groups.length, images: totalImages },
       total: groups.length,
     });
     updateTaskProgress({ documents: progressDocuments.map(document => ({ ...document })) });
@@ -488,7 +492,7 @@ export function useWorkspaceDownload({
         taskId,
         status: 'interrupted',
         message: t('msg.taskResumeFailed'),
-        detail: error instanceof Error ? error.message : t('msg.retryHint'),
+        ...taskFailureDetail(error),
         resumable: true,
       });
       showError(error instanceof Error ? error.message : t('msg.taskResumeFailed'));
@@ -505,7 +509,7 @@ export function useWorkspaceDownload({
         taskId,
         status: 'failed',
         message: t('msg.download.taskFailed'),
-        detail: error instanceof Error ? error.message : t('msg.retryHint'),
+        ...taskFailureDetail(error),
       });
       showError(error instanceof Error ? error.message : t('msg.download.taskFailed'));
     } finally {
@@ -553,7 +557,8 @@ export function useWorkspaceDownload({
       taskKind: 'download',
       title: t('msg.download.progressTitle'),
       message: t('msg.convert.progressRestoring'),
-      detail: t('msg.convert.progressRestored', { count: downloadDocuments.value.length }),
+      detailKey: 'msg.convert.progressRestored',
+      detailParams: { count: downloadDocuments.value.length },
       total: Math.max(downloadDocuments.value.length, 1),
     });
     void pollDownloadTask(state.activeTaskId, 0)
@@ -564,7 +569,7 @@ export function useWorkspaceDownload({
           taskId: state.activeTaskId || undefined,
           status: 'failed',
           message: t('msg.download.taskFailed'),
-          detail: error instanceof Error ? error.message : t('msg.retryHint'),
+          ...taskFailureDetail(error),
         });
         showError(error instanceof Error ? error.message : t('msg.download.taskFailed'));
       })

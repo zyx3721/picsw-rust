@@ -3,10 +3,13 @@ import { Ban, CheckCircle2, CircleAlert, LoaderCircle, Minimize2, XCircle } from
 import { computed, ref, watch } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
+import { taskDetailText, taskTitleText } from '../../composables/workspace/taskProgress';
 import type { TaskDocumentProgress } from '../../composables/workspace/types';
 import { t } from '../../i18n';
 
 const { taskProgress, closeTaskProgress, minimizeTaskProgress, resumeTaskProgress, cancelTaskProgress } = useWorkspaceContext();
+const taskTitle = computed(() => taskTitleText(taskProgress.taskKind, taskProgress.title));
+const taskDetail = computed(() => taskDetailText(taskProgress));
 
 const imageProgress = computed(() => ({
   current: taskProgress.documents.reduce((sum, document) => sum + document.processed_images, 0),
@@ -99,7 +102,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
           <Ban v-else-if="taskProgress.status === 'cancelled'" :size="24" />
           <XCircle v-else :size="24" />
         </div>
-        <h2 id="task-progress-title">{{ taskProgress.title }}</h2>
+        <h2 id="task-progress-title">{{ taskTitle }}</h2>
         <div class="task-progress-counts">
           <span class="task-progress-total">{{ t('dlg.task.progress', { current: taskProgress.current, total: taskProgress.total }) }}</span>
           <span class="task-progress-total">{{ t('dlg.task.progressImages', { current: imageProgress.current, total: imageProgress.total }) }}</span>
@@ -107,7 +110,7 @@ function documentCountLabel(document: TaskDocumentProgress) {
       </div>
       <div class="dialog-copy">
         <p>{{ taskProgress.message }}</p>
-        <p v-if="taskProgress.detail">{{ taskProgress.detail }}</p>
+        <p v-if="taskDetail">{{ taskDetail }}</p>
       </div>
       <div class="task-progress-meter" aria-hidden="true">
         <span :style="{ width: progressPercent + '%' }"></span>

@@ -3221,7 +3221,7 @@ th {
   z-index: 70;
 }
 .task-progress-dialog {
-  width: min(500px, 100%);
+  width: min(640px, 100%);
   max-height: calc(100vh - 40px);
   overflow-y: auto;
 }
@@ -3548,7 +3548,7 @@ th {
   line-height: 1;
 }
 .task-bubble-panel {
-  width: min(320px, calc(100vw - 44px));
+  width: min(340px, calc(100vw - 44px));
   display: grid;
   gap: 8px;
   padding: 10px;
@@ -3640,6 +3640,11 @@ th {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.task-bubble-item-main strong {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 800;
 }
 .task-bubble-item-main small {
   color: var(--muted);

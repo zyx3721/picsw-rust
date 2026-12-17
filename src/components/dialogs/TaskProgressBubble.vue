@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { ListChecks, Trash2 } from 'lucide-vue-next';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
-import type { TaskProgressSession } from '../../composables/workspace/taskProgress';
+import { taskTitleText, type TaskProgressSession } from '../../composables/workspace/taskProgress';
 import { t } from '../../i18n';
 
 const { taskProgressSessions, activeTaskCount, openTaskProgress, clearFinishedTaskProgress } =
@@ -78,7 +78,7 @@ function togglePanel() {
             @click="selectSession(session)"
           >
             <span class="task-bubble-item-main">
-              <strong>{{ session.state.title }}</strong>
+              <strong>{{ taskTitleText(session.state.taskKind, session.state.title) }}</strong>
               <small>{{ kindLabel(session) }} · {{ statusLabel(session) }}</small>
             </span>
             <span class="task-bubble-item-count">{{ session.state.current }} / {{ session.state.total }}</span>
