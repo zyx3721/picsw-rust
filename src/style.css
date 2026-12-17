@@ -804,6 +804,19 @@ svg {
 .local-controls {
   grid-template-columns: minmax(260px, 520px) auto;
 }
+.local-export-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.local-export-actions > button,
+.local-export-actions .replace-tooltip > button {
+  width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .sync-layout {
   display: grid;
   gap: 12px;

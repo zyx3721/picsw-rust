@@ -114,6 +114,11 @@ export type LocalDocument = {
   status: 'ready' | 'analyzed' | 'success' | 'partial' | 'failed' | 'skipped';
   error: string;
   details?: ConversionRecordDetail[];
+  sourcePath?: string;
+  relativePath?: string;
+  displayPath?: string;
+  actionError?: string;
+  replacedAt?: number;
 };
 
 export type LocalImageFile = {

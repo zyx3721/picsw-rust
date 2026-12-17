@@ -64,7 +64,10 @@ Your documents, conversion history and image-host credentials stay on your own d
   - Detects local image references (relative paths, absolute paths, `<img>` tags), uploads them to the target host and replaces them with remote URLs automatically.
   - The document list and local image sources can be cleared at once; the image / matched / missing counters are clickable filters, with unmatched references listed separately.
   - Duplicate document filenames and duplicate image files are skipped, identical image content is uploaded only once per task, the document card notes the duplicate count after the unique reference count, and the list header sums the document count, total local references and duplicates.
-  - "Choose folder" uses the system folder picker and an in-app confirmation instead of the browser's native folder-upload prompt.
+  - "Choose Folder" asks whether to search subfolders recursively and records the original and relative paths for documents imported from a folder; files added by picker or drag-and-drop do not record a path.
+  - Folder-imported document cards show the relative path and an "Open File Location" button; uploaded or dragged documents keep no such button.
+  - "Download All Results" and "Replace All" sit side by side on the right; "Replace All" writes upload results back to folder-imported originals with the same confirmation dialog as batch conversion, including optional `.bak` backups.
+  - Image "Choose Directory" uses the system folder picker and an in-app confirmation instead of the browser's native folder-upload prompt.
   - A failed image does not abort the document, with problematic images and errors shown in the document card.
   - Completed uploads keep their status, match counts and downloadable results after a restart, while the local image files themselves are not persisted.
 - **Task queue**

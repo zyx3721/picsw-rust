@@ -1,5 +1,6 @@
 import { computed, ref, type Ref } from 'vue';
 import { open, save } from '@tauri-apps/plugin-dialog';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { createClientId } from './api';
 import type {
   ConversionRecord,
@@ -9,7 +10,10 @@ import type {
   LocalImageFilter,
   MarkdownImage,
   PicbedConfig,
+  ReplaceMarkdownResponse,
+  ReplaceMarkdownResult,
   ScannedLocalImage,
+  ScannedMarkdown,
   TaskDocumentProgress,
   TaskKind,
   TaskProgressStatus,
@@ -91,6 +95,10 @@ export function useWorkspaceLocalUpload({
   const localDocuments = ref<LocalDocument[]>([]);
   const localImages = ref<LocalImageFile[]>([]);
   const localImageFilter = ref<LocalImageFilter>('all');
+  const pendingLocalFolder = ref<{ path: string; name: string } | null>(null);
+  const localReplaceConfirmOpen = ref(false);
+  const localReplaceBackup = ref(false);
+  const replacingLocal = ref(false);
   let activeLocalTaskId = 0;
   let localPollVersion = 0;
 
@@ -124,6 +132,16 @@ export function useWorkspaceLocalUpload({
     localImageFilter.value === 'matched' ? localMatchedImages.value : localImages.value
   );
   const localConvertedCount = computed(() => localDocuments.value.filter(item => item.status === 'success').length);
+  const localReplaceableCount = computed(
+    () =>
+      localDocuments.value.filter(
+        item =>
+          (item.status === 'success' || item.status === 'partial') &&
+          item.convertedContent &&
+          item.sourcePath
+      ).length
+  );
+  const localReplaceSkippedCount = computed(() => localDocuments.value.length - localReplaceableCount.value);
   const canUploadLocalBatch = computed(
     () => localDocuments.value.length > 0 && localMatchedCount.value > 0 && localMissingCount.value === 0
   );
@@ -183,6 +201,10 @@ export function useWorkspaceLocalUpload({
     localDocuments.value = [];
     localImages.value = [];
     localImageFilter.value = 'all';
+    pendingLocalFolder.value = null;
+    localReplaceConfirmOpen.value = false;
+    localReplaceBackup.value = false;
+    replacingLocal.value = false;
     clearPersistedLocalUploadWorkspace();
   }
   async function addLocalDocuments(fileList: FileList | File[]) {
@@ -231,6 +253,95 @@ export function useWorkspaceLocalUpload({
   async function handleLocalDocumentDrop(event: DragEvent) {
     localDocumentDragActive.value = false;
     await addLocalDocuments(event.dataTransfer?.files || []);
+  }
+  function folderDisplayName(path: string) {
+    const normalized = path.replace(/[\\/]+$/, '');
+    const parts = normalized.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] || normalized;
+  }
+  function addScannedLocalDocuments(docs: ScannedMarkdown[], rootName: string) {
+    const existingNames = new Set(localDocuments.value.map(document => document.filename.trim().toLowerCase()));
+    const existingPaths = new Set(
+      localDocuments.value.map(document => (document.sourcePath || '').trim()).filter(Boolean)
+    );
+    const added: LocalDocument[] = [];
+    let skipped = 0;
+    for (const doc of docs) {
+      const sourcePath = (doc.path || '').trim();
+      const relativePath = (doc.relativePath || doc.filename || 'document.md').replace(/\\/g, '/');
+      const filename = doc.filename || relativePath.split('/').pop() || 'document.md';
+      const key = filename.trim().toLowerCase();
+      if (!sourcePath || existingPaths.has(sourcePath) || existingNames.has(key)) {
+        skipped += 1;
+        continue;
+      }
+      existingPaths.add(sourcePath);
+      existingNames.add(key);
+      added.push({
+        id: `folder-${createClientId()}`,
+        filename,
+        content: doc.content || '',
+        references: [],
+        matched: 0,
+        missing: [],
+        convertedContent: '',
+        changed: 0,
+        status: 'ready',
+        error: '',
+        sourcePath,
+        relativePath,
+        displayPath: rootName ? `${rootName}/${relativePath}` : relativePath,
+      });
+    }
+    if (added.length) localDocuments.value = [...localDocuments.value, ...added];
+    if (added.length) {
+      analyzeLocalMatches();
+      persistLocalUploadWorkspace();
+    }
+    return { added: added.length, skipped };
+  }
+  async function chooseLocalDocumentFolder() {
+    try {
+      const directory = await open({ directory: true, multiple: false, title: t('convert.chooseFolder') });
+      if (typeof directory !== 'string' || !directory) return;
+      pendingLocalFolder.value = { path: directory, name: folderDisplayName(directory) };
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('msg.convert.folderScanFailed'));
+    }
+  }
+  async function confirmLocalFolderScope(recursive: boolean) {
+    const folder = pendingLocalFolder.value;
+    if (!folder) return;
+    pendingLocalFolder.value = null;
+    loading.value = true;
+    try {
+      const data = await request<{
+        rootName?: string;
+        documents?: ScannedMarkdown[];
+        truncated?: boolean;
+        skipped?: number;
+      }>('/api/files/scan-markdown', {
+        method: 'POST',
+        body: JSON.stringify({ path: folder.path, recursive }),
+      });
+      const documents = (data.documents || []).map(document => ({
+        ...document,
+        relativePath: document.relativePath || document.filename,
+      }));
+      if (!documents.length) {
+        showMessage(t('msg.convert.folderEmpty'));
+        return;
+      }
+      const result = addScannedLocalDocuments(documents, data.rootName || folder.name);
+      const skipped = result.skipped + (data.skipped || 0);
+      if (skipped > 0) showMessage(t('msg.convert.folderAddedSkipped', { added: result.added, skipped }));
+      else if (data.truncated) showMessage(t('msg.convert.folderTruncated', { count: result.added }));
+      else showMessage(t('msg.convert.folderAdded', { count: result.added }));
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('msg.convert.folderScanFailed'));
+    } finally {
+      loading.value = false;
+    }
   }
   function addLocalImages(fileList: FileList | File[]) {
     const candidates = Array.from(fileList).filter(isImageFile);
@@ -601,6 +712,72 @@ export function useWorkspaceLocalUpload({
       showError(err instanceof Error ? err.message : t('records.saveFailed'));
     }
   }
+  async function revealLocalDocument(item: LocalDocument) {
+    const path = item.sourcePath || '';
+    if (!path) return;
+    try {
+      await revealItemInDir(path);
+    } catch (err) {
+      showError(err instanceof Error ? err.message : typeof err === 'string' && err ? err : t('msg.convert.revealFailed'));
+    }
+  }
+  function openLocalReplaceConfirm() {
+    if (!localReplaceableCount.value) {
+      showMessage(t('msg.convert.replaceNothing'));
+      return;
+    }
+    localReplaceBackup.value = false;
+    localReplaceConfirmOpen.value = true;
+  }
+  async function replaceAllLocal() {
+    if (replacingLocal.value) return;
+    const targets = localDocuments.value.filter(
+      item =>
+        (item.status === 'success' || item.status === 'partial') &&
+        item.convertedContent &&
+        item.sourcePath
+    );
+    if (!targets.length) {
+      localReplaceConfirmOpen.value = false;
+      showMessage(t('msg.convert.replaceNothing'));
+      return;
+    }
+    replacingLocal.value = true;
+    try {
+      const data = await request<ReplaceMarkdownResponse>('/api/files/replace-markdown', {
+        method: 'POST',
+        body: JSON.stringify({
+          files: targets.map(item => ({ path: item.sourcePath || '', content: item.convertedContent })),
+          backup: localReplaceBackup.value,
+        }),
+      });
+      const resultsByPath = new Map<string, ReplaceMarkdownResult>();
+      for (const result of data.results || []) {
+        resultsByPath.set((result.path || '').trim(), result);
+      }
+      let replaced = 0;
+      for (const item of targets) {
+        const result = resultsByPath.get((item.sourcePath || '').trim());
+        if (result?.status === 'replaced') {
+          item.replacedAt = Date.now();
+          item.actionError = '';
+          replaced += 1;
+        } else {
+          item.actionError = result?.error || t('msg.convert.replaceFailed');
+        }
+      }
+      localReplaceConfirmOpen.value = false;
+      const failed = targets.length - replaced;
+      if (failed === 0) showMessage(t('msg.convert.replaceDone', { count: replaced }));
+      else if (replaced > 0) showError(t('msg.convert.replaceDonePartial', { replaced, failed }));
+      else showError(t('msg.convert.replaceFailed'));
+      persistLocalUploadWorkspace();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('msg.convert.replaceFailed'));
+    } finally {
+      replacingLocal.value = false;
+    }
+  }
   function restoreLocalUploadWorkspace(): 'localUpload' | null {
     const state = readPersistedLocalUploadWorkspace();
     if (!state) return null;
@@ -719,14 +896,23 @@ export function useWorkspaceLocalUpload({
     localMatchedCount,
     localMissingCount,
     localConvertedCount,
+    localReplaceableCount,
+    localReplaceSkippedCount,
     canUploadLocalBatch,
     localTargetConfigLabel,
     selectLocalTargetConfig,
     setLocalImageFilter,
     localStatusLabel,
+    pendingLocalFolder,
+    localReplaceConfirmOpen,
+    localReplaceBackup,
+    replacingLocal,
     resetLocalUploadForm,
     handleLocalDocumentFiles,
     handleLocalDocumentDrop,
+    chooseLocalDocumentFolder,
+    confirmLocalFolderScope,
+    revealLocalDocument,
     handleLocalImageFiles,
     handleLocalImageDrop,
     scanLocalImageDirectory,
@@ -744,6 +930,8 @@ export function useWorkspaceLocalUpload({
     stopLocalUploadTaskPolling,
     downloadLocalFile,
     downloadAllLocalFiles,
+    openLocalReplaceConfirm,
+    replaceAllLocal,
   };
 }
 

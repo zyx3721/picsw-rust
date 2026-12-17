@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Download, FileSearch, FolderOpen, ImagePlus, Trash2, UploadCloud, Wand2 } from 'lucide-vue-next';
+import { ChevronDown, Download, FileCheck2, FileSearch, FolderOpen, ImagePlus, Trash2, UploadCloud, Wand2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
@@ -24,7 +24,13 @@ const {
   localMatchedCount,
   localMissingCount,
   localConvertedCount,
+  localReplaceableCount,
+  localReplaceSkippedCount,
   canUploadLocalBatch,
+  pendingLocalFolder,
+  localReplaceConfirmOpen,
+  localReplaceBackup,
+  replacingLocal,
   localTargetConfigLabel,
   selectLocalTargetConfig,
   setLocalImageFilter,
@@ -32,6 +38,9 @@ const {
   typeLabel,
   handleLocalDocumentFiles,
   handleLocalDocumentDrop,
+  chooseLocalDocumentFolder,
+  confirmLocalFolderScope,
+  revealLocalDocument,
   handleLocalImageFiles,
   handleLocalImageDrop,
   scanLocalImageDirectory,
@@ -44,6 +53,8 @@ const {
   uploadLocalBatch,
   downloadLocalFile,
   downloadAllLocalFiles,
+  openLocalReplaceConfirm,
+  replaceAllLocal,
 } = useWorkspaceContext();
 
 type ClearTarget = 'documents' | 'images';
@@ -118,6 +129,14 @@ function confirmScan() {
   if (pendingScan.value) addScannedLocalImages(pendingScan.value);
   pendingScan.value = null;
 }
+
+function closeLocalFolderScope() {
+  pendingLocalFolder.value = null;
+}
+
+function closeLocalReplaceConfirm() {
+  if (!replacingLocal.value) localReplaceConfirmOpen.value = false;
+}
 </script>
 
 <template>
@@ -128,16 +147,26 @@ function confirmScan() {
         <p class="section-kicker">Local</p>
         <h2>{{ t('local.docTitle') }}</h2>
       </div>
-      <label
-        class="upload-control"
-        :class="{ dragging: localDocumentDragActive }"
-        @dragenter.prevent="localDocumentDragActive = true"
-        @dragover.prevent="localDocumentDragActive = true"
-        @dragleave.prevent="localDocumentDragActive = false"
-        @drop.prevent="handleLocalDocumentDrop"
-        ><UploadCloud :size="18" /><span>{{ t('convert.uploadHint') }}</span
-        ><input type="file" multiple accept=".md,text/markdown" @change="handleLocalDocumentFiles"
-      /></label>
+      <div class="upload-actions">
+        <button
+          class="upload-control folder-control"
+          type="button"
+          :disabled="loading"
+          @click="chooseLocalDocumentFolder"
+        >
+          <FolderOpen :size="18" /><span>{{ t('convert.chooseFolder') }}</span>
+        </button>
+        <label
+          class="upload-control"
+          :class="{ dragging: localDocumentDragActive }"
+          @dragenter.prevent="localDocumentDragActive = true"
+          @dragover.prevent="localDocumentDragActive = true"
+          @dragleave.prevent="localDocumentDragActive = false"
+          @drop.prevent="handleLocalDocumentDrop"
+          ><UploadCloud :size="18" /><span>{{ t('convert.uploadHint') }}</span
+          ><input type="file" multiple accept=".md,text/markdown" @change="handleLocalDocumentFiles"
+        /></label>
+      </div>
     </div>
     <div v-if="localDocuments.length" class="batch-list-head">
       <span>{{ localListSummary }}</span>
@@ -153,18 +182,35 @@ function confirmScan() {
         :data-status="item.status"
       >
         <div class="row-info">
-          <strong>{{ item.filename }}</strong
-          ><span
+          <strong>{{ item.filename }}</strong>
+          <AppTooltip
+            v-if="item.displayPath && item.displayPath !== item.filename"
+            :label="item.sourcePath || item.displayPath"
+            wrap
+          >
+            <small class="batch-source-path">{{ item.displayPath }}</small>
+          </AppTooltip>
+          <span
             >{{ localStatusLabel(item.status) }} ·
             {{ referenceSummary(item) }}</span
-          ><AppTooltip v-if="item.missing.length" :label="t('local.missingList', { list: item.missing.join(t('common.listSeparator')) })" wrap>
+          >
+          <small v-if="item.replacedAt" class="replace-badge">{{ t('convert.replacedBadge') }}</small>
+          <AppTooltip v-if="item.missing.length" :label="t('local.missingList', { list: item.missing.join(t('common.listSeparator')) })" wrap>
             <small class="error-tip-text">{{ t('local.missingList', { list: item.missing.join(t('common.listSeparator')) }) }}</small>
           </AppTooltip>
           <AppTooltip v-else-if="item.error" :label="localizeError(item.error)" wrap>
             <small class="error-tip-text">{{ localizeError(item.error) }}</small>
           </AppTooltip>
+          <AppTooltip v-if="item.actionError" :label="item.actionError" wrap>
+            <small class="error-tip-text">{{ item.actionError }}</small>
+          </AppTooltip>
         </div>
         <div class="row-actions">
+          <AppTooltip v-if="item.sourcePath" :label="t('convert.revealFile')" wrap center>
+            <button class="ghost icon-only" type="button" @click="revealLocalDocument(item)">
+              <FolderOpen :size="17" />
+            </button>
+          </AppTooltip>
           <button
             class="ghost icon-only"
             type="button"
@@ -342,11 +388,69 @@ function confirmScan() {
         </button>
       </div>
     </div>
-    <button class="secondary" type="button" :disabled="!localConvertedCount" @click="downloadAllLocalFiles">
-      <Download :size="18" />{{ t('common.downloadAll') }}
-    </button>
+    <div class="local-export-actions">
+      <button class="secondary" type="button" :disabled="!localConvertedCount" @click="downloadAllLocalFiles">
+        <Download :size="18" />{{ t('common.downloadAll') }}
+      </button>
+      <AppTooltip class="replace-tooltip" :label="t('convert.replaceAllHint')" wrap center>
+        <button
+          class="secondary replace-button"
+          type="button"
+          :disabled="loading || replacingLocal || !localReplaceableCount"
+          @click="openLocalReplaceConfirm"
+        >
+          <FileCheck2 :size="18" />{{ t('convert.replaceAll') }}
+        </button>
+      </AppTooltip>
+    </div>
   </div>
   <Teleport to="body">
+    <div v-if="pendingLocalFolder" class="modal-backdrop" role="presentation" @click.self="closeLocalFolderScope">
+      <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="local-folder-scope-title">
+        <div class="sync-dialog-head">
+          <h2 id="local-folder-scope-title"><FolderOpen :size="20" />{{ t('convert.folderScopeTitle') }}</h2>
+        </div>
+        <div class="dialog-copy">
+          <p>{{ t('convert.folderScopeDesc', { name: pendingLocalFolder.name }) }}</p>
+          <AppTooltip :label="pendingLocalFolder.path" wrap>
+            <small class="dialog-path">{{ pendingLocalFolder.path }}</small>
+          </AppTooltip>
+        </div>
+        <div class="dialog-actions">
+          <button class="ghost" type="button" :disabled="loading" @click="closeLocalFolderScope">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="secondary" type="button" :disabled="loading" @click="confirmLocalFolderScope(false)">
+            {{ t('convert.folderCurrentOnly') }}
+          </button>
+          <button class="primary" type="button" :disabled="loading" @click="confirmLocalFolderScope(true)">
+            <FolderOpen :size="17" />{{ t('convert.folderRecursive') }}
+          </button>
+        </div>
+      </section>
+    </div>
+    <div v-if="localReplaceConfirmOpen" class="modal-backdrop" role="presentation" @click.self="closeLocalReplaceConfirm">
+      <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="local-replace-title">
+        <div class="sync-dialog-head">
+          <h2 id="local-replace-title" class="danger"><FileCheck2 :size="20" />{{ t('convert.replaceTitle') }}</h2>
+        </div>
+        <div class="dialog-copy">
+          <p>{{ t('convert.replaceDesc', { count: localReplaceableCount, skipped: localReplaceSkippedCount }) }}</p>
+          <label class="checkbox">
+            <input v-model="localReplaceBackup" type="checkbox" :disabled="replacingLocal" />
+            <span>{{ t('convert.replaceBackup') }}</span>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="ghost" type="button" :disabled="replacingLocal" @click="closeLocalReplaceConfirm">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="danger" type="button" :disabled="replacingLocal" @click="replaceAllLocal">
+            <FileCheck2 :size="17" />{{ t('convert.replaceConfirm') }}
+          </button>
+        </div>
+      </section>
+    </div>
     <div v-if="clearTarget" class="modal-backdrop" role="presentation" @click.self="clearTarget = null">
       <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="clear-local-title">
         <div class="dialog-head">
