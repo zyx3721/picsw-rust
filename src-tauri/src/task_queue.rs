@@ -1035,9 +1035,6 @@ fn validate_local_manifest(manifest: &LocalBatchManifest) -> Result<(), String> 
     if manifest.documents.is_empty() {
         return Err("请至少上传一个 Markdown 文档".to_string());
     }
-    if manifest.documents.len() > 20 {
-        return Err("单次最多处理 20 个 Markdown 文档".to_string());
-    }
     Ok(())
 }
 

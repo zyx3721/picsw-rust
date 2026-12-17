@@ -146,7 +146,6 @@ const RULES: TranslationRule[] = [
   { pattern: /^创建转换任务失败$/, replacement: 'Failed to create the conversion task' },
   { pattern: /^转换任务入队失败$/, replacement: 'Failed to enqueue the conversion task' },
   { pattern: /^请至少上传一个 Markdown 文档$/, replacement: 'Upload at least one Markdown document' },
-  { pattern: /^单次最多处理 20 个 Markdown 文档$/, replacement: 'Up to 20 Markdown documents can be processed at a time' },
   { pattern: /^本地图片总大小不能超过 256MB$/, replacement: 'Local images must total 256 MB or less' },
   { pattern: /^创建本地上传任务失败$/, replacement: 'Failed to create the local upload task' },
   { pattern: /^保存本地上传文件失败$/, replacement: 'Failed to save the local upload files' },

@@ -41,9 +41,6 @@ pub async fn create_download_task(state: State<'_, AppState>, req: CreateDownloa
     if req.documents.is_empty() {
         return Err("请至少上传一个 Markdown 文档".to_string());
     }
-    if req.documents.len() > 20 {
-        return Err("单次最多处理 20 个 Markdown 文档".to_string());
-    }
 
     let mut seen = HashSet::new();
     let mut documents: Vec<(String, Vec<String>)> = Vec::new();
