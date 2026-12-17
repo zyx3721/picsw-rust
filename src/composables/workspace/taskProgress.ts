@@ -1,6 +1,10 @@
 import { computed, reactive, ref } from 'vue';
 import { t } from '../../i18n';
-import type { TaskKind, TaskProgressState, TaskProgressStatus } from './types';
+import type { TaskDocumentProgress, TaskKind, TaskProgressState, TaskProgressStatus } from './types';
+
+const TASK_SESSIONS_STORAGE_KEY = 'picbed_task_sessions';
+const TASK_PROGRESS_STATUSES: TaskProgressStatus[] = ['idle', 'running', 'success', 'failed', 'interrupted', 'cancelled'];
+const TASK_DOCUMENT_STATUSES: TaskDocumentProgress['status'][] = ['queued', 'running', 'success', 'partial', 'failed', 'skipped', 'interrupted', 'cancelled'];
 
 type TaskTextParams = Record<string, string | number>;
 
@@ -68,6 +72,71 @@ function cloneState(state: TaskProgressState): TaskProgressState {
   };
 }
 
+function toFiniteNumber(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function normalizeDocumentProgress(value: unknown): TaskDocumentProgress | null {
+  if (!value || typeof value !== 'object') return null;
+  const source = value as Partial<TaskDocumentProgress>;
+  const status =
+    typeof source.status === 'string' && TASK_DOCUMENT_STATUSES.includes(source.status as TaskDocumentProgress['status'])
+      ? (source.status as TaskDocumentProgress['status'])
+      : 'queued';
+  return {
+    id: toFiniteNumber(source.id),
+    filename: typeof source.filename === 'string' ? source.filename : '',
+    total_images: toFiniteNumber(source.total_images),
+    processed_images: toFiniteNumber(source.processed_images),
+    status,
+    error: typeof source.error === 'string' ? source.error : '',
+  };
+}
+
+function normalizePersistedState(value: unknown): TaskProgressState | null {
+  if (!value || typeof value !== 'object') return null;
+  const source = value as Partial<TaskProgressState>;
+  const status =
+    typeof source.status === 'string' && TASK_PROGRESS_STATUSES.includes(source.status as TaskProgressStatus)
+      ? (source.status as TaskProgressStatus)
+      : 'idle';
+  const taskKind: TaskKind =
+    source.taskKind === 'convert' || source.taskKind === 'localUpload' || source.taskKind === 'download'
+      ? source.taskKind
+      : '';
+  const detailParams =
+    source.detailParams && typeof source.detailParams === 'object' && !Array.isArray(source.detailParams)
+      ? Object.fromEntries(
+          Object.entries(source.detailParams).filter(([, item]) => typeof item === 'string' || typeof item === 'number')
+        )
+      : {};
+  return {
+    open: false,
+    title: typeof source.title === 'string' ? source.title : '',
+    message: typeof source.message === 'string' ? source.message : '',
+    detail: typeof source.detail === 'string' ? source.detail : '',
+    detailKey: typeof source.detailKey === 'string' ? source.detailKey : '',
+    detailParams,
+    imageTotal: toFiniteNumber(source.imageTotal),
+    current: toFiniteNumber(source.current),
+    total: toFiniteNumber(source.total),
+    success: toFiniteNumber(source.success),
+    partial: toFiniteNumber(source.partial),
+    failed: toFiniteNumber(source.failed),
+    skipped: toFiniteNumber(source.skipped),
+    status: status === 'running' ? 'interrupted' : status,
+    closable: source.closable !== false,
+    documents: Array.isArray(source.documents)
+      ? source.documents
+          .map(normalizeDocumentProgress)
+          .filter((document): document is TaskDocumentProgress => document !== null)
+      : [],
+    taskId: toFiniteNumber(source.taskId),
+    taskKind,
+    resumable: source.resumable === true,
+  };
+}
+
 function applyUpdate(state: TaskProgressState, input: UpdateTaskInput) {
   if (input.message !== undefined) state.message = input.message;
   if (input.detail !== undefined) state.detail = input.detail;
@@ -103,6 +172,39 @@ export function useTaskProgress() {
       ).length
   );
 
+  function persistTaskSessions() {
+    try {
+      const sessions = Object.values(taskSessions).sort((left, right) => right.updatedAt - left.updatedAt);
+      localStorage.setItem(TASK_SESSIONS_STORAGE_KEY, JSON.stringify({ sessions, savedAt: Date.now() }));
+    } catch {
+      return;
+    }
+  }
+
+  function restoreTaskSessions() {
+    try {
+      const raw = localStorage.getItem(TASK_SESSIONS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { sessions?: unknown };
+      if (!Array.isArray(parsed.sessions)) return;
+      for (const entry of parsed.sessions) {
+        if (!entry || typeof entry !== 'object') continue;
+        const source = entry as { id?: unknown; state?: unknown; updatedAt?: unknown };
+        if (typeof source.id !== 'string' || !source.id) continue;
+        const state = normalizePersistedState(source.state);
+        if (!state) continue;
+        const updatedAt =
+          typeof source.updatedAt === 'number' && Number.isFinite(source.updatedAt) ? source.updatedAt : Date.now();
+        taskSessions[source.id] = { id: source.id, state, updatedAt };
+        if (state.taskId > 0) sessionTaskIds.set(state.taskId, source.id);
+      }
+    } catch {
+      return;
+    }
+  }
+
+  restoreTaskSessions();
+
   function nextSessionId() {
     sessionSequence += 1;
     return `task_session_${Date.now()}_${sessionSequence}`;
@@ -119,6 +221,7 @@ export function useTaskProgress() {
     } else {
       taskSessions[sessionId] = { id: sessionId, state: snapshot, updatedAt: Date.now() };
     }
+    persistTaskSessions();
   }
 
   function attachTaskId(taskId: number) {
@@ -126,6 +229,7 @@ export function useTaskProgress() {
     const previous = sessionTaskIds.get(taskId);
     if (previous && previous !== activeSessionId.value) {
       delete taskSessions[previous];
+      persistTaskSessions();
     }
     sessionTaskIds.set(taskId, activeSessionId.value);
     taskProgress.taskId = taskId;
@@ -177,6 +281,7 @@ export function useTaskProgress() {
       if (previous && previous !== sessionId) delete taskSessions[previous];
       sessionTaskIds.set(input.taskId, sessionId);
     }
+    persistTaskSessions();
   }
 
   function updateTaskProgress(input: UpdateTaskInput) {
@@ -192,6 +297,7 @@ export function useTaskProgress() {
     if (!session) return;
     applyUpdate(session.state, input);
     session.updatedAt = Date.now();
+    persistTaskSessions();
   }
 
   function finishTaskProgress(input: FinishTaskInput) {
@@ -209,7 +315,10 @@ export function useTaskProgress() {
     state.closable = true;
     state.resumable = input.resumable === true;
     if (target.active) rememberActiveSession();
-    else taskSessions[target.id].updatedAt = Date.now();
+    else {
+      taskSessions[target.id].updatedAt = Date.now();
+      persistTaskSessions();
+    }
   }
 
   function minimizeTaskProgress() {
@@ -240,12 +349,15 @@ export function useTaskProgress() {
       activeSessionId.value = '';
       Object.assign(taskProgress, emptyTaskState());
     }
+    persistTaskSessions();
   }
 
   function clearFinishedTaskProgress() {
+    let changed = false;
     for (const [sessionId, session] of Object.entries(taskSessions)) {
       if (session.state.status === 'running' || session.state.status === 'interrupted') continue;
       delete taskSessions[sessionId];
+      changed = true;
       if (session.state.taskId > 0 && sessionTaskIds.get(session.state.taskId) === sessionId) {
         sessionTaskIds.delete(session.state.taskId);
       }
@@ -254,6 +366,7 @@ export function useTaskProgress() {
         Object.assign(taskProgress, emptyTaskState());
       }
     }
+    if (changed) persistTaskSessions();
   }
 
   function closeTaskProgress() {
@@ -268,6 +381,7 @@ export function useTaskProgress() {
     }
     activeSessionId.value = '';
     Object.assign(taskProgress, emptyTaskState());
+    persistTaskSessions();
   }
 
   return {
