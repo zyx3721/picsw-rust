@@ -3288,25 +3288,30 @@ th {
   font-size: 11px;
   line-height: 1.5;
 }
-.task-bubble-panel-head .icon-only {
-  width: 28px;
-  min-height: 28px;
-  padding: 0;
-}
 .task-bubble-list {
   display: grid;
+  grid-auto-rows: min-content;
+  align-content: start;
   gap: 6px;
-  max-height: 260px;
+  max-height: 320px;
   padding: 2px;
   overflow-y: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .task-bubble-list::-webkit-scrollbar {
-  width: 0;
-  height: 0;
+  width: 6px;
+}
+.task-bubble-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+.task-bubble-list::-webkit-scrollbar-track {
+  background: transparent;
 }
 .task-bubble-item {
   width: 100%;
+  min-height: 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3318,6 +3323,7 @@ th {
   color: var(--text);
   text-align: left;
   cursor: pointer;
+  flex-shrink: 0;
 }
 .task-bubble-item:hover {
   border-color: var(--primary);

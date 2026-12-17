@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { ListChecks, Trash2, X } from 'lucide-vue-next';
+import { ListChecks, Trash2 } from 'lucide-vue-next';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import type { TaskProgressSession } from '../../composables/workspace/taskProgress';
 import { t } from '../../i18n';
@@ -72,14 +72,6 @@ function togglePanel() {
               @click="clearFinishedTaskProgress"
             >
               <Trash2 :size="14" />{{ t('dlg.task.clearFinished') }}
-            </button>
-            <button
-              class="ghost icon-only"
-              type="button"
-              :aria-label="t('common.close')"
-              @click="panelOpen = false"
-            >
-              <X :size="16" />
             </button>
           </div>
         </div>
