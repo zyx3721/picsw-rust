@@ -19,7 +19,19 @@ export function usePicbedWorkspace() {
   const { toast, toastKind, toastNoticeKey, showMessage, showError, clearNotice, clearToastTimer } =
     useWorkspaceNotices();
   const loading = ref(false);
-  const { taskProgress, startTaskProgress, updateTaskProgress, finishTaskProgress, closeTaskProgress } = useTaskProgress();
+  const {
+    taskProgress,
+    taskProgressSessions,
+    activeTaskCount,
+    activeSessionId,
+    startTaskProgress,
+    updateTaskProgress,
+    finishTaskProgress,
+    minimizeTaskProgress,
+    openTaskProgress,
+    dismissTaskProgress,
+    closeTaskProgress,
+  } = useTaskProgress();
 
   const configs = ref<PicbedConfig[]>([]);
   const {
@@ -414,16 +426,18 @@ export function usePicbedWorkspace() {
     else clearActiveDownloadTaskMarker();
     if (taskProgress.taskKind === 'download') markDownloadCancelledState();
     updateTaskProgress({
+      taskId,
       documents: taskProgress.documents.map(document =>
-        document.status === 'success' || document.status === 'partial' || document.status === 'failed'
+        document.status === 'success' || document.status === 'partial' || document.status === 'skipped' || document.status === 'failed'
           ? document
           : { ...document, status: 'cancelled' as const, error: '' }
       ),
     });
     finishTaskProgress({
+      taskId,
       status: 'cancelled',
       message: t('msg.taskCancelled'),
-      current: taskProgress.success + taskProgress.partial + taskProgress.failed,
+      current: taskProgress.success + taskProgress.partial + taskProgress.failed + taskProgress.skipped,
     });
     showMessage(t('msg.taskCancelled'));
   }
@@ -456,6 +470,12 @@ export function usePicbedWorkspace() {
     request,
     loading,
     taskProgress,
+    taskProgressSessions,
+    activeTaskCount,
+    activeSessionId,
+    minimizeTaskProgress,
+    openTaskProgress,
+    dismissTaskProgress,
     closeTaskProgress,
     resumeTaskProgress,
     cancelTaskProgress,

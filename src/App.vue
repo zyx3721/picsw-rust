@@ -10,6 +10,7 @@ import CloseConfirmDialog from './components/dialogs/CloseConfirmDialog.vue';
 import DeleteConfigDialog from './components/dialogs/DeleteConfigDialog.vue';
 import GithubProxyDialog from './components/dialogs/GithubProxyDialog.vue';
 import TaskProgressDialog from './components/dialogs/TaskProgressDialog.vue';
+import TaskProgressBubble from './components/dialogs/TaskProgressBubble.vue';
 import OverviewMetrics from './components/workspace/OverviewMetrics.vue';
 import ConvertPanel from './components/workspace/ConvertPanel.vue';
 import LocalUploadPanel from './components/workspace/LocalUploadPanel.vue';
@@ -86,6 +87,12 @@ const {
   showMessage,
   showError,
   taskProgress,
+  taskProgressSessions,
+  activeTaskCount,
+  activeSessionId,
+  minimizeTaskProgress,
+  openTaskProgress,
+  dismissTaskProgress,
   closeTaskProgress,
   resumeTaskProgress,
   cancelTaskProgress,
@@ -306,6 +313,12 @@ analyzeBatch,
 provideWorkspace({
   activeTab, toast, toastKind, toastNoticeKey, request, loading, showMessage, showError,
   taskProgress,
+  taskProgressSessions,
+  activeTaskCount,
+  activeSessionId,
+  minimizeTaskProgress,
+  openTaskProgress,
+  dismissTaskProgress,
   closeTaskProgress,
   resumeTaskProgress,
   cancelTaskProgress,
@@ -368,6 +381,7 @@ analyzeBatch, convertBatch, analyzeLocalBatch, uploadLocalBatch, closeGithubProx
     </section>
     <GithubProxyDialog />
     <TaskProgressDialog />
+    <TaskProgressBubble />
     <CloseConfirmDialog
       :open="closeConfirmOpen"
       @decide="applyCloseDecision"

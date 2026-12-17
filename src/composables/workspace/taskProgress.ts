@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import type { TaskKind, TaskProgressState, TaskProgressStatus } from './types';
 
 type StartTaskInput = {
@@ -14,8 +14,23 @@ type UpdateTaskInput = Partial<Pick<TaskProgressState, 'message' | 'detail' | 'c
   status?: TaskProgressStatus;
 };
 
-export function useTaskProgress() {
-  const taskProgress = reactive<TaskProgressState>({
+type FinishTaskInput = {
+  status: Exclude<TaskProgressStatus, 'idle' | 'running'>;
+  message: string;
+  detail?: string;
+  current?: number;
+  resumable?: boolean;
+  taskId?: number;
+};
+
+export type TaskProgressSession = {
+  id: string;
+  state: TaskProgressState;
+  updatedAt: number;
+};
+
+function emptyTaskState(): TaskProgressState {
+  return {
     open: false,
     title: '',
     message: '',
@@ -32,67 +47,208 @@ export function useTaskProgress() {
     taskId: 0,
     taskKind: '',
     resumable: false,
-  });
+  };
+}
+
+function cloneState(state: TaskProgressState): TaskProgressState {
+  return {
+    ...state,
+    documents: state.documents.map(document => ({ ...document })),
+  };
+}
+
+function applyUpdate(state: TaskProgressState, input: UpdateTaskInput) {
+  if (input.message !== undefined) state.message = input.message;
+  if (input.detail !== undefined) state.detail = input.detail;
+  if (input.current !== undefined) state.current = input.current;
+  if (input.total !== undefined) state.total = input.total;
+  if (input.success !== undefined) state.success = input.success;
+  if (input.partial !== undefined) state.partial = input.partial;
+  if (input.failed !== undefined) state.failed = input.failed;
+  if (input.skipped !== undefined) state.skipped = input.skipped;
+  if (input.documents !== undefined) state.documents = input.documents;
+  if (input.taskId !== undefined) state.taskId = input.taskId;
+  if (input.taskKind !== undefined) state.taskKind = input.taskKind;
+  if (input.resumable !== undefined) state.resumable = input.resumable;
+  if (input.status !== undefined) state.status = input.status;
+}
+
+export function useTaskProgress() {
+  const taskProgress = reactive<TaskProgressState>(emptyTaskState());
+  const taskSessions = reactive<Record<string, TaskProgressSession>>({});
+  const activeSessionId = ref('');
+  const sessionTaskIds = new Map<number, string>();
+  let sessionSequence = 0;
+
+  const taskProgressSessions = computed(() =>
+    Object.values(taskSessions).sort((left, right) => right.updatedAt - left.updatedAt)
+  );
+  const activeTaskCount = computed(
+    () =>
+      taskProgressSessions.value.filter(
+        session => session.state.status === 'running' || session.state.status === 'interrupted'
+      ).length
+  );
+
+  function nextSessionId() {
+    sessionSequence += 1;
+    return `task_session_${Date.now()}_${sessionSequence}`;
+  }
+
+  function rememberActiveSession() {
+    const sessionId = activeSessionId.value;
+    if (!sessionId) return;
+    const snapshot = cloneState(taskProgress);
+    const existing = taskSessions[sessionId];
+    if (existing) {
+      existing.state = snapshot;
+      existing.updatedAt = Date.now();
+    } else {
+      taskSessions[sessionId] = { id: sessionId, state: snapshot, updatedAt: Date.now() };
+    }
+  }
+
+  function attachTaskId(taskId: number) {
+    if (taskId <= 0 || !activeSessionId.value) return;
+    const previous = sessionTaskIds.get(taskId);
+    if (previous && previous !== activeSessionId.value) {
+      delete taskSessions[previous];
+    }
+    sessionTaskIds.set(taskId, activeSessionId.value);
+    taskProgress.taskId = taskId;
+  }
+
+  function resolveSession(taskId: number) {
+    if (!taskId) return { id: activeSessionId.value, active: true };
+    const mapped = sessionTaskIds.get(taskId);
+    if (mapped && taskSessions[mapped]) {
+      return { id: mapped, active: mapped === activeSessionId.value };
+    }
+    if (taskProgress.taskId === taskId) {
+      return { id: activeSessionId.value, active: true };
+    }
+    if (taskProgress.taskId === 0 && activeSessionId.value) {
+      attachTaskId(taskId);
+      return { id: activeSessionId.value, active: true };
+    }
+    return null;
+  }
 
   function startTaskProgress(input: StartTaskInput) {
-    taskProgress.open = true;
-    taskProgress.title = input.title;
-    taskProgress.message = input.message;
-    taskProgress.detail = input.detail || '';
-    taskProgress.current = 0;
-    taskProgress.total = input.total;
-    taskProgress.success = 0;
-    taskProgress.partial = 0;
-    taskProgress.failed = 0;
-    taskProgress.skipped = 0;
-    taskProgress.status = 'running';
-    taskProgress.closable = false;
-    taskProgress.documents = [];
-    taskProgress.taskId = input.taskId || 0;
-    taskProgress.taskKind = input.taskKind || '';
-    taskProgress.resumable = false;
+    const sessionId = nextSessionId();
+    Object.assign(taskProgress, {
+      open: true,
+      title: input.title,
+      message: input.message,
+      detail: input.detail || '',
+      current: 0,
+      total: input.total,
+      success: 0,
+      partial: 0,
+      failed: 0,
+      skipped: 0,
+      status: 'running',
+      closable: false,
+      documents: [],
+      taskId: input.taskId || 0,
+      taskKind: input.taskKind || '',
+      resumable: false,
+    });
+    activeSessionId.value = sessionId;
+    taskSessions[sessionId] = { id: sessionId, state: cloneState(taskProgress), updatedAt: Date.now() };
+    if (input.taskId) {
+      const previous = sessionTaskIds.get(input.taskId);
+      if (previous && previous !== sessionId) delete taskSessions[previous];
+      sessionTaskIds.set(input.taskId, sessionId);
+    }
   }
 
   function updateTaskProgress(input: UpdateTaskInput) {
-    if (input.message !== undefined) taskProgress.message = input.message;
-    if (input.detail !== undefined) taskProgress.detail = input.detail;
-    if (input.current !== undefined) taskProgress.current = input.current;
-    if (input.total !== undefined) taskProgress.total = input.total;
-    if (input.success !== undefined) taskProgress.success = input.success;
-    if (input.partial !== undefined) taskProgress.partial = input.partial;
-    if (input.failed !== undefined) taskProgress.failed = input.failed;
-    if (input.skipped !== undefined) taskProgress.skipped = input.skipped;
-    if (input.documents !== undefined) taskProgress.documents = input.documents;
-    if (input.taskId !== undefined) taskProgress.taskId = input.taskId;
-    if (input.taskKind !== undefined) taskProgress.taskKind = input.taskKind;
-    if (input.resumable !== undefined) taskProgress.resumable = input.resumable;
-    if (input.status !== undefined) taskProgress.status = input.status;
+    const taskId = input.taskId && input.taskId > 0 ? input.taskId : 0;
+    const target = resolveSession(taskId);
+    if (!target) return;
+    if (target.active) {
+      applyUpdate(taskProgress, input);
+      rememberActiveSession();
+      return;
+    }
+    const session = taskSessions[target.id];
+    if (!session) return;
+    applyUpdate(session.state, input);
+    session.updatedAt = Date.now();
   }
 
-  function finishTaskProgress(input: {
-    status: Exclude<TaskProgressStatus, 'idle' | 'running'>;
-    message: string;
-    detail?: string;
-    current?: number;
-    resumable?: boolean;
-  }) {
-    taskProgress.status = input.status;
-    taskProgress.message = input.message;
-    taskProgress.detail = input.detail || '';
-    taskProgress.current = input.current ?? taskProgress.total;
-    taskProgress.closable = true;
-    taskProgress.resumable = input.resumable === true;
+  function finishTaskProgress(input: FinishTaskInput) {
+    const taskId = input.taskId && input.taskId > 0 ? input.taskId : 0;
+    const target = resolveSession(taskId);
+    if (!target) return;
+    const state = target.active ? taskProgress : taskSessions[target.id]?.state;
+    if (!state) return;
+    state.status = input.status;
+    state.message = input.message;
+    state.detail = input.detail || '';
+    state.current = input.current ?? state.total;
+    state.closable = true;
+    state.resumable = input.resumable === true;
+    if (target.active) rememberActiveSession();
+    else taskSessions[target.id].updatedAt = Date.now();
+  }
+
+  function minimizeTaskProgress() {
+    if (!taskProgress.open) return;
+    rememberActiveSession();
+    taskProgress.open = false;
+  }
+
+  function openTaskProgress(sessionId: string) {
+    const session = taskSessions[sessionId];
+    if (!session) return;
+    rememberActiveSession();
+    activeSessionId.value = sessionId;
+    Object.assign(taskProgress, cloneState(session.state), { open: true });
+    if (taskProgress.taskId > 0) {
+      sessionTaskIds.set(taskProgress.taskId, sessionId);
+    }
+  }
+
+  function dismissTaskProgress(sessionId: string) {
+    const session = taskSessions[sessionId];
+    if (!session || session.state.status === 'running') return;
+    delete taskSessions[sessionId];
+    if (session.state.taskId > 0 && sessionTaskIds.get(session.state.taskId) === sessionId) {
+      sessionTaskIds.delete(session.state.taskId);
+    }
+    if (activeSessionId.value === sessionId) {
+      activeSessionId.value = '';
+      Object.assign(taskProgress, emptyTaskState());
+    }
   }
 
   function closeTaskProgress() {
-    if (!taskProgress.closable) return;
-    taskProgress.open = false;
-    taskProgress.status = 'idle';
-    taskProgress.documents = [];
-    taskProgress.taskId = 0;
-    taskProgress.taskKind = '';
-    taskProgress.resumable = false;
+    if (!taskProgress.open || !taskProgress.closable) return;
+    const sessionId = activeSessionId.value;
+    if (sessionId) {
+      const taskId = taskProgress.taskId;
+      delete taskSessions[sessionId];
+      if (taskId > 0 && sessionTaskIds.get(taskId) === sessionId) {
+        sessionTaskIds.delete(taskId);
+      }
+    }
+    activeSessionId.value = '';
+    Object.assign(taskProgress, emptyTaskState());
   }
 
-  return { taskProgress, startTaskProgress, updateTaskProgress, finishTaskProgress, closeTaskProgress };
+  return {
+    taskProgress,
+    taskProgressSessions,
+    activeTaskCount,
+    activeSessionId,
+    startTaskProgress,
+    updateTaskProgress,
+    finishTaskProgress,
+    minimizeTaskProgress,
+    openTaskProgress,
+    dismissTaskProgress,
+    closeTaskProgress,
+  };
 }

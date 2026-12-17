@@ -54,7 +54,7 @@ type ConvertWorkspaceDeps = {
     taskKind?: TaskKind;
     resumable?: boolean;
   }) => void;
-  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean }) => void;
+  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean; taskId?: number }) => void;
 };
 
 export function useWorkspaceConvert({
@@ -186,6 +186,8 @@ export function useWorkspaceConvert({
   }
   function syncTaskProgress(task: ConversionTask, documents?: TaskDocumentProgress[]) {
     updateTaskProgress({
+      taskId: task.id,
+      taskKind: 'convert',
       current: taskProgressValue(task),
       total: task.total,
       success: task.success,
@@ -501,6 +503,7 @@ export function useWorkspaceConvert({
           persistConvertWorkspace(taskId);
           const message = t('msg.convert.progressInterrupted');
           finishTaskProgress({
+            taskId,
             status: 'interrupted',
             message,
             detail: t('msg.taskInterruptedHint'),
@@ -511,6 +514,7 @@ export function useWorkspaceConvert({
         } else if (data.task.status === 'cancelled') {
           persistConvertWorkspace(0);
           finishTaskProgress({
+            taskId,
             status: 'cancelled',
             message: t('msg.taskCancelled'),
             current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
@@ -521,6 +525,7 @@ export function useWorkspaceConvert({
           const finalStatus = data.task.failed > 0 ? 'failed' : 'success';
           const message = localizeBackendText(data.task.message) || t('msg.convert.taskDone', { success: data.task.success, failed: data.task.failed });
           finishTaskProgress({
+            taskId,
             status: finalStatus,
             message,
             detail: t('msg.convert.taskDoneHint'),
@@ -564,6 +569,7 @@ export function useWorkspaceConvert({
         activeTaskId = state.activeTaskId || 0;
         persistConvertWorkspace(activeTaskId);
         finishTaskProgress({
+          taskId: state.activeTaskId || undefined,
           status: 'failed',
           message: t('msg.convert.progressSyncFailed'),
           detail: err instanceof Error ? err.message : t('msg.retryHint'),
@@ -604,6 +610,7 @@ export function useWorkspaceConvert({
     } catch (err) {
       persistConvertWorkspace(activeTaskId);
       finishTaskProgress({
+        taskId: activeTaskId || undefined,
         status: 'failed',
         message: activeTaskId ? t('msg.convert.progressSyncFailed') : t('msg.convert.batchFailed'),
         detail: err instanceof Error ? err.message : t('msg.convert.batchFailedHint'),
@@ -628,6 +635,7 @@ export function useWorkspaceConvert({
     } catch (err) {
       persistConvertWorkspace(taskId);
       finishTaskProgress({
+        taskId,
         status: 'interrupted',
         message: t('msg.taskResumeFailed'),
         detail: err instanceof Error ? err.message : t('msg.retryHint'),
@@ -643,6 +651,7 @@ export function useWorkspaceConvert({
     } catch (err) {
       persistConvertWorkspace(taskId);
       finishTaskProgress({
+        taskId,
         status: 'failed',
         message: t('msg.convert.progressSyncFailed'),
         detail: err instanceof Error ? err.message : t('msg.retryHint'),

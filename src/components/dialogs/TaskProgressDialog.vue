@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Ban, CheckCircle2, CircleAlert, LoaderCircle, XCircle } from 'lucide-vue-next';
+import { Ban, CheckCircle2, CircleAlert, LoaderCircle, Minimize2, XCircle } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
 import type { TaskDocumentProgress } from '../../composables/workspace/types';
 import { t } from '../../i18n';
 
-const { taskProgress, closeTaskProgress, resumeTaskProgress, cancelTaskProgress } = useWorkspaceContext();
+const { taskProgress, closeTaskProgress, minimizeTaskProgress, resumeTaskProgress, cancelTaskProgress } = useWorkspaceContext();
 
 const progressPercent = computed(() => {
   const totalImages = taskProgress.documents.reduce((sum, document) => sum + document.total_images, 0);
@@ -120,6 +120,9 @@ function documentCountLabel(document: TaskDocumentProgress) {
       </div>
       <p v-if="isRunning" class="task-progress-warning">{{ t('dlg.task.backgroundHint') }}</p>
       <div v-if="showFooter" class="dialog-actions task-progress-actions">
+        <button class="ghost task-progress-minimize" type="button" @click="minimizeTaskProgress">
+          <Minimize2 :size="17" />{{ t('dlg.task.minimize') }}
+        </button>
         <template v-if="supportsTaskActions">
           <button class="success-action" type="button" :disabled="!taskProgress.resumable" @click="resumeTaskProgress">
             {{ resumeLabel }}

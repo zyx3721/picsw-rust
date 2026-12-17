@@ -55,7 +55,7 @@ type DownloadWorkspaceDeps = {
     taskKind?: TaskKind;
     resumable?: boolean;
   }) => void;
-  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean }) => void;
+  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean; taskId?: number }) => void;
 };
 
 function decodeURIComponentSafe(value: string) {
@@ -344,6 +344,8 @@ export function useWorkspaceDownload({
 
   function syncDownloadTaskProgress(task: ConversionTask, documents?: TaskDocumentProgress[]) {
     updateTaskProgress({
+      taskId: task.id,
+      taskKind: 'download',
       current: Math.min(task.success + task.partial + task.failed + task.skipped, task.total),
       total: task.total,
       success: task.success,
@@ -378,6 +380,7 @@ export function useWorkspaceDownload({
           persistDownloadWorkspace(taskId);
           const message = t('msg.download.progressInterrupted');
           finishTaskProgress({
+            taskId,
             status: 'interrupted',
             message,
             detail: t('msg.taskInterruptedHint'),
@@ -388,6 +391,7 @@ export function useWorkspaceDownload({
         } else if (data.task.status === 'cancelled') {
           persistDownloadWorkspace(0);
           finishTaskProgress({
+            taskId,
             status: 'cancelled',
             message: t('msg.taskCancelled'),
             current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
@@ -402,6 +406,7 @@ export function useWorkspaceDownload({
             ? `${t('msg.download.donePartial', { success: downloadSuccessCount.value, failed })}${skipSuffix}`
             : `${t('msg.download.done', { success: downloadSuccessCount.value, dir: downloadTargetDir.value.trim() })}${skipSuffix}`;
           finishTaskProgress({
+            taskId,
             status: data.task.failed > 0 ? 'failed' : 'success',
             message: localizeBackendText(data.task.message) || message,
             detail: t('msg.download.taskDoneHint'),
@@ -480,6 +485,7 @@ export function useWorkspaceDownload({
     } catch (error) {
       persistDownloadWorkspace(taskId);
       finishTaskProgress({
+        taskId,
         status: 'interrupted',
         message: t('msg.taskResumeFailed'),
         detail: error instanceof Error ? error.message : t('msg.retryHint'),
@@ -496,6 +502,7 @@ export function useWorkspaceDownload({
       persistDownloadWorkspace(taskId);
       downloadActive.value = false;
       finishTaskProgress({
+        taskId,
         status: 'failed',
         message: t('msg.download.taskFailed'),
         detail: error instanceof Error ? error.message : t('msg.retryHint'),
@@ -554,6 +561,7 @@ export function useWorkspaceDownload({
         persistDownloadWorkspace(state.activeTaskId);
         downloadActive.value = false;
         finishTaskProgress({
+          taskId: state.activeTaskId || undefined,
           status: 'failed',
           message: t('msg.download.taskFailed'),
           detail: error instanceof Error ? error.message : t('msg.retryHint'),

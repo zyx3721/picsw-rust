@@ -53,7 +53,7 @@ type LocalUploadWorkspaceDeps = {
     taskKind?: TaskKind;
     resumable?: boolean;
   }) => void;
-  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean }) => void;
+  finishTaskProgress: (input: { status: Exclude<TaskProgressStatus, 'idle' | 'running'>; message: string; detail?: string; current?: number; resumable?: boolean; taskId?: number }) => void;
 };
 
 const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg', '.avif']);
@@ -349,6 +349,8 @@ export function useWorkspaceLocalUpload({
   }
   function syncLocalTaskProgress(task: ConversionTask, documents?: TaskDocumentProgress[]) {
     updateTaskProgress({
+      taskId: task.id,
+      taskKind: 'localUpload',
       current: taskProgressValue(task),
       total: task.total,
       success: task.success,
@@ -407,6 +409,7 @@ export function useWorkspaceLocalUpload({
           persistLocalUploadWorkspace(taskId);
           const message = t('msg.local.progressInterrupted');
           finishTaskProgress({
+            taskId,
             status: 'interrupted',
             message,
             detail: t('msg.taskInterruptedHint'),
@@ -417,6 +420,7 @@ export function useWorkspaceLocalUpload({
         } else if (data.task.status === 'cancelled') {
           persistLocalUploadWorkspace(0);
           finishTaskProgress({
+            taskId,
             status: 'cancelled',
             message: t('msg.taskCancelled'),
             current: data.task.success + data.task.partial + data.task.failed + data.task.skipped,
@@ -427,6 +431,7 @@ export function useWorkspaceLocalUpload({
           const finalStatus = data.task.failed > 0 ? 'failed' : 'success';
           const message = localizeBackendText(data.task.message) || t('msg.local.taskDone', { success: data.task.success, failed: data.task.failed });
           finishTaskProgress({
+            taskId,
             status: finalStatus,
             message,
             detail: t('msg.local.taskDoneHint'),
@@ -496,6 +501,7 @@ export function useWorkspaceLocalUpload({
     } catch (err) {
       persistLocalUploadWorkspace(activeLocalTaskId);
       finishTaskProgress({
+        taskId: activeLocalTaskId || undefined,
         status: 'failed',
         message: activeLocalTaskId ? t('msg.local.progressSyncFailed') : t('msg.local.uploadFailed'),
         detail: err instanceof Error ? err.message : t('msg.local.uploadFailedHint'),
@@ -520,6 +526,7 @@ export function useWorkspaceLocalUpload({
     } catch (err) {
       persistLocalUploadWorkspace(taskId);
       finishTaskProgress({
+        taskId,
         status: 'interrupted',
         message: t('msg.taskResumeFailed'),
         detail: err instanceof Error ? err.message : t('msg.retryHint'),
@@ -535,6 +542,7 @@ export function useWorkspaceLocalUpload({
     } catch (err) {
       persistLocalUploadWorkspace(taskId);
       finishTaskProgress({
+        taskId,
         status: 'failed',
         message: t('msg.local.progressSyncFailed'),
         detail: err instanceof Error ? err.message : t('msg.retryHint'),
@@ -619,6 +627,7 @@ export function useWorkspaceLocalUpload({
         activeLocalTaskId = state.activeTaskId || 0;
         persistLocalUploadWorkspace(activeLocalTaskId);
         finishTaskProgress({
+          taskId: state.activeTaskId || undefined,
           status: 'failed',
           message: t('msg.local.progressSyncFailed'),
           detail: err instanceof Error ? err.message : t('msg.retryHint'),
