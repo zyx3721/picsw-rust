@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"];
 const MAX_SCAN_FILES: usize = 5000;
 const MAX_SCAN_DEPTH: usize = 12;
-const MAX_MARKDOWN_FILES: usize = 100;
 const MAX_MARKDOWN_DEPTH: usize = 12;
 const MAX_MARKDOWN_FILE_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_MARKDOWN_TOTAL_BYTES: usize = 32 * 1024 * 1024;
@@ -185,7 +184,7 @@ fn collect_markdown_files(
         }
     };
     for entry in entries.flatten() {
-        if documents.len() >= MAX_MARKDOWN_FILES || *total_bytes >= MAX_MARKDOWN_TOTAL_BYTES {
+        if *total_bytes >= MAX_MARKDOWN_TOTAL_BYTES {
             *truncated = true;
             break;
         }
@@ -294,9 +293,6 @@ pub fn replace_markdown_documents(
 ) -> Result<serde_json::Value, String> {
     if files.is_empty() {
         return Err("没有可写入的 Markdown 文档".to_string());
-    }
-    if files.len() > MAX_MARKDOWN_FILES {
-        return Err(format!("单次最多替换 {MAX_MARKDOWN_FILES} 个 Markdown 文档"));
     }
     let mut unique: Vec<ReplaceMarkdownFile> = Vec::new();
     let mut indices: HashMap<String, usize> = HashMap::new();

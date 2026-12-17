@@ -503,7 +503,7 @@ export const zh = {
   'msg.convert.revealFailed': '无法打开文件所在位置',
   'msg.convert.folderAdded': '已加入 {count} 个 Markdown 文档',
   'msg.convert.folderAddedSkipped': '已加入 {added} 个文档，跳过 {skipped} 个重复或无效文件',
-  'msg.convert.folderTruncated': '文档数量超过上限，仅导入前 {count} 个',
+  'msg.convert.folderTruncated': '部分文档因大小或目录层级限制未导入，已加入 {count} 个',
   'msg.convert.folderScanFailed': '扫描 Markdown 文件夹失败',
   'msg.convert.replaceNothing': '没有可替换的原文档',
   'msg.convert.replaceDone': '已替换 {count} 个原文档',

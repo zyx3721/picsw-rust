@@ -50,7 +50,7 @@ Your documents, conversion history and image-host credentials stay on your own d
 - **Multi-host support** — GitHub, Gitee, Tencent Cloud COS, Aliyun OSS, Qiniu Kodo, Baidu BOS, Huawei OBS, Upyun, MinIO and EasyImage, plus self-hosted services with generic upload APIs.
 - **Document conversion**
   - Upload Markdown documents to detect image URLs and their hosts, pick a target host, and batch-convert in one click to generate new documents for download.
-  - A new "Choose Folder" entry imports `.md` files from the current folder only or recursively from subfolders, up to 100 documents at a time.
+  - A new "Choose Folder" entry imports `.md` files from the current folder only or recursively from subfolders, with no limit on the number of documents.
   - Importing the same path again is skipped; documents with the same filename in different subfolders are kept and show their relative paths; queue items can be removed one by one or cleared all at once, and the queue cannot be edited while a task is running.
   - After conversion you can preview or download documents individually, or use "Download All Results" to export them with their relative folder structure.
   - Documents imported from a folder have an "Open File Location" button that reveals the original file in the system file manager.

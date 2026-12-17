@@ -9,7 +9,6 @@ use crate::task_queue::{self, safe_local_task_name};
 use crate::AppState;
 
 const MAX_LOCAL_BATCH_BYTES: usize = 256 << 20;
-const MAX_CONVERT_FILES: usize = 100;
 const MAX_CONVERT_BYTES: usize = 32 << 20;
 
 #[derive(Debug, Deserialize)]
@@ -66,9 +65,6 @@ pub async fn create_convert_task(state: State<'_, AppState>, req: CreateConvertT
     });
     if files.is_empty() {
         return Err("请至少上传一个 Markdown 文件".to_string());
-    }
-    if files.len() > MAX_CONVERT_FILES {
-        return Err(format!("单次最多转换 {MAX_CONVERT_FILES} 个 Markdown 文件"));
     }
     let total_bytes: usize = files.iter().map(|file| file.content.len()).sum();
     if total_bytes > MAX_CONVERT_BYTES {
