@@ -16,6 +16,7 @@ import type {
 } from './types';
 import { t } from '../../i18n';
 import { localizeBackendText } from '../../i18n/errorText';
+import { createMarkdownImagePattern, markdownImageURL } from './markdownImage';
 
 type WorkspaceRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 const LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY = 'picbed_local_upload_workspace';
@@ -748,10 +749,11 @@ export function useWorkspaceLocalUpload({
 
 function extractMarkdownImages(content: string): MarkdownImage[] {
   const images: MarkdownImage[] = [];
-  const pattern = /!\[([^\]]*)\]\(([^\s)]+)(?:\s+"[^"]*")?\)|<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+  const pattern = createMarkdownImagePattern();
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(content))) {
-    const url = match[2] || match[3] || '';
+    const url = markdownImageURL(match[2], match[3]);
+    if (!url) continue;
     images.push({ raw: match[0], url, alt: match[1] || '', picbed: isLocalImageReference(url) ? 'local' : 'other' });
   }
   return images;

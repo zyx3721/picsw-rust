@@ -5,7 +5,7 @@ use std::cell::RefCell;
 pub static DEFAULT_FILENAME_FORMAT: &str = "{y}/{m}/{d}/{doc}/{origin}{ext}";
 
 static IMAGE_PATTERN: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r#"!\[([^\]]*)\]\(([^\s)]+)(?:\s+"[^"]*")?\)|<img[^>]+src=["']([^"']+)["'][^>]*>"#)
+    Regex::new(r#"!\[([^\]]*)\]\(([^)\n]+)\)|<img[^>]+src=["']([^"']+)["'][^>]*>"#)
         .expect("invalid image pattern")
 });
 
@@ -25,17 +25,16 @@ pub struct MarkdownImage {
 pub fn extract_markdown_images(content: &str) -> Vec<MarkdownImage> {
     IMAGE_PATTERN
         .captures_iter(content)
-        .map(|caps| {
+        .filter_map(|caps| {
+            let url = capture_url(&caps)?;
             let alt = caps.get(1).map(|m| m.as_str()).unwrap_or("");
-            let markdown_url = caps.get(2).map(|m| m.as_str()).unwrap_or("");
-            let html_url = caps.get(3).map(|m| m.as_str()).unwrap_or("");
-            let url = if !markdown_url.is_empty() { markdown_url } else { html_url };
-            MarkdownImage {
+            let picbed = detect_pic_bed(&url);
+            Some(MarkdownImage {
                 raw: caps.get(0).map(|m| m.as_str()).unwrap_or("").to_string(),
-                url: url.to_string(),
+                url,
                 alt: alt.to_string(),
-                picbed: detect_pic_bed(url),
-            }
+                picbed,
+            })
         })
         .collect()
 }
@@ -192,15 +191,37 @@ where
 }
 
 fn capture_url(caps: &Captures) -> Option<String> {
-    let markdown_url = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+    let markdown_destination = caps.get(2).map(|m| m.as_str()).unwrap_or("");
     let html_url = caps.get(3).map(|m| m.as_str()).unwrap_or("");
-    if !markdown_url.is_empty() {
-        Some(markdown_url.to_string())
-    } else if !html_url.is_empty() {
-        Some(html_url.to_string())
-    } else {
-        None
+    if !markdown_destination.is_empty() {
+        let url = markdown_destination_url(markdown_destination);
+        if !url.is_empty() {
+            return Some(url);
+        }
     }
+    if !html_url.is_empty() {
+        return Some(html_url.to_string());
+    }
+    None
+}
+
+fn markdown_destination_url(value: &str) -> String {
+    let value = value.trim();
+    if let Some(rest) = value.strip_prefix('<') {
+        if let Some(end) = rest.find('>') {
+            return rest[..end].trim().to_string();
+        }
+    }
+    if value.ends_with('"') {
+        let content = &value[..value.len() - 1];
+        if let Some(open) = content.rfind('"') {
+            let prefix = &content[..open];
+            if prefix.chars().last().is_some_and(|c| c.is_whitespace()) {
+                return prefix.trim().to_string();
+            }
+        }
+    }
+    value.to_string()
 }
 
 pub fn sanitize_safe_filename(value: &str) -> String {
@@ -220,7 +241,17 @@ pub fn sanitize_object_segment(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::replace_image_urls;
+    use super::{extract_markdown_images, replace_image_urls};
+
+    #[test]
+    fn extracts_image_urls_with_spaces() {
+        let content = "![a](https://example.com/新建   Markdown   File/a.png \"标题\")\n![b](https://example.com/b.png)";
+        let images = extract_markdown_images(content);
+        assert_eq!(images.len(), 2);
+        assert_eq!(images[0].url, "https://example.com/新建   Markdown   File/a.png");
+        assert_eq!(images[0].alt, "a");
+        assert_eq!(images[1].url, "https://example.com/b.png");
+    }
 
     #[test]
     fn keeps_unreplaced_images_and_continues() {
@@ -235,5 +266,13 @@ mod tests {
         assert_eq!(changed, 1);
         assert!(output.contains("https://b.com/1.png"));
         assert!(output.contains("https://a.com/2.png"));
+    }
+
+    #[test]
+    fn replaces_image_urls_with_spaces_and_keeps_title() {
+        let content = "![a](https://example.com/新建   Markdown   File/a.png \"标题\")";
+        let (output, changed) = replace_image_urls(content, |_| Some("https://new.example.com/a.png".to_string()));
+        assert_eq!(changed, 1);
+        assert_eq!(output, "![a](https://new.example.com/a.png \"标题\")");
     }
 }
