@@ -368,9 +368,6 @@ pub fn delete_records(state: State<AppState>, req: DeleteRecordsRequest) -> Resu
     if ids.is_empty() {
         return Err("请选择要删除的历史记录".to_string());
     }
-    if ids.len() > 50 {
-        return Err("单次最多删除 50 条历史记录".to_string());
-    }
     let conn = lock_db(&state)?;
     let placeholders = ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
     let params: Vec<&dyn rusqlite::ToSql> = ids.iter().map(|id| id as &dyn rusqlite::ToSql).collect();

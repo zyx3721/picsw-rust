@@ -156,7 +156,6 @@ const RULES: TranslationRule[] = [
   { pattern: /^记录 ID 不正确$/, replacement: 'Invalid record ID' },
   { pattern: /^转换记录不存在$/, replacement: 'Conversion record not found' },
   { pattern: /^请选择要删除的历史记录$/, replacement: 'Select the history records to delete' },
-  { pattern: /^单次最多删除 50 条历史记录$/, replacement: 'Up to 50 history records can be deleted at a time' },
   { pattern: /^删除转换记录失败$/, replacement: 'Failed to delete conversion records' },
   { pattern: /^本地图片 (.+) 解码失败$/, replacement: 'Failed to decode local image $1' },
   { pattern: /^请选择图片目录$/, replacement: 'Choose an image folder' },
