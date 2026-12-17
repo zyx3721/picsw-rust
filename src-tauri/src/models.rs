@@ -26,6 +26,7 @@ pub struct ConversionRecord {
     pub task_id: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub converted_content: Option<String>,
+    pub document_index: i64,
     pub created_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub details: Option<Vec<ConversionRecordDetail>>,

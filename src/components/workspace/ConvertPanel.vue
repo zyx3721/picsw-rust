@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Download, Eye, FileSearch, Plus, Trash2, UploadCloud, Wand2 } from 'lucide-vue-next';
+import { ChevronDown, Download, Eye, FileCheck2, FileSearch, FolderOpen, Plus, Trash2, UploadCloud, Wand2 } from 'lucide-vue-next';
 import { ref } from 'vue';
 import AppTooltip from '../AppTooltip.vue';
 import { useWorkspaceContext } from '../../composables/useWorkspaceContext';
@@ -16,13 +16,21 @@ const {
   selectedTargetConfig,
   targetConfigs,
   convertForm,
-  convertedCount,
+  downloadableCount,
+  replaceableCount,
+  replaceSkippedCount,
+  pendingFolder,
+  replaceConfirmOpen,
+  replaceBackup,
+  replacing,
   canConvertBatch,
   targetConfigLabel,
   selectTargetConfig,
   typeLabel,
   handleFiles,
   handleFileDrop,
+  chooseMarkdownFolder,
+  confirmFolderScope,
   addPastedDocument,
   removeBatchFile,
   clearBatchFiles,
@@ -33,6 +41,8 @@ const {
   analyzeBatch,
   convertBatch,
   downloadAll,
+  openReplaceConfirm,
+  replaceAll,
 } = useWorkspaceContext();
 
 const clearConfirmOpen = ref(false);
@@ -50,6 +60,14 @@ function confirmClearQueue() {
   clearConfirmOpen.value = false;
   clearBatchFiles();
 }
+
+function closeFolderScope() {
+  pendingFolder.value = null;
+}
+
+function closeReplaceConfirm() {
+  if (!replacing.value) replaceConfirmOpen.value = false;
+}
 </script>
 
 <template>
@@ -60,16 +78,26 @@ function confirmClearQueue() {
         <p class="section-kicker">Batch</p>
         <h2>{{ t('convert.title') }}</h2>
       </div>
-      <label
-        class="upload-control"
-        :class="{ dragging: uploadDragActive }"
-        @dragenter.prevent="uploadDragActive = true"
-        @dragover.prevent="uploadDragActive = true"
-        @dragleave.prevent="uploadDragActive = false"
-        @drop.prevent="handleFileDrop"
-        ><UploadCloud :size="18" /><span>{{ t('convert.uploadHint') }}</span
-        ><input type="file" multiple accept=".md,text/markdown" @change="handleFiles"
-      /></label>
+      <div class="upload-actions">
+        <button
+          class="upload-control folder-control"
+          type="button"
+          :disabled="loading"
+          @click="chooseMarkdownFolder"
+        >
+          <FolderOpen :size="18" /><span>{{ t('convert.chooseFolder') }}</span>
+        </button>
+        <label
+          class="upload-control"
+          :class="{ dragging: uploadDragActive }"
+          @dragenter.prevent="uploadDragActive = true"
+          @dragover.prevent="uploadDragActive = true"
+          @dragleave.prevent="uploadDragActive = false"
+          @drop.prevent="handleFileDrop"
+          ><UploadCloud :size="18" /><span>{{ t('convert.uploadHint') }}</span
+          ><input type="file" multiple accept=".md,text/markdown" @change="handleFiles"
+        /></label>
+      </div>
     </div>
     <div class="paste-box">
       <label
@@ -98,12 +126,24 @@ function confirmClearQueue() {
         :data-status="file.status"
       >
         <div class="row-info">
-          <strong>{{ file.filename }}</strong
-          ><span
+          <strong>{{ file.filename }}</strong>
+          <AppTooltip
+            v-if="file.displayPath && file.displayPath !== file.filename"
+            :label="file.sourcePath || file.displayPath"
+            wrap
+          >
+            <small class="batch-source-path">{{ file.displayPath }}</small>
+          </AppTooltip>
+          <span
             >{{ statusLabel(file.status) }} ·
             {{ t('convert.imagesReplaced', { images: file.images.length, changed: file.changed }) }}</span
-          ><AppTooltip v-if="file.error" :label="localizeError(file.error)" wrap>
+          >
+          <small v-if="file.replacedAt" class="replace-badge">{{ t('convert.replacedBadge') }}</small>
+          <AppTooltip v-if="file.error" :label="localizeError(file.error)" wrap>
             <small class="error-tip-text">{{ localizeError(file.error) }}</small>
+          </AppTooltip>
+          <AppTooltip v-if="file.actionError" :label="file.actionError" wrap>
+            <small class="error-tip-text">{{ file.actionError }}</small>
           </AppTooltip>
         </div>
         <div class="row-actions">
@@ -121,7 +161,7 @@ function confirmClearQueue() {
             @click="downloadFile(file)"
           >
             <Download :size="17" /></button
-          ><button class="danger icon-only" type="button" @click="removeBatchFile(file.id)">
+          ><button class="danger icon-only" type="button" :disabled="loading" @click="removeBatchFile(file.id)">
             <Trash2 :size="17" />
           </button>
         </div>
@@ -217,11 +257,70 @@ function confirmClearQueue() {
         </button>
       </div>
     </div>
-    <button class="secondary" type="button" :disabled="!convertedCount" @click="downloadAll">
-      <Download :size="18" />{{ t('common.downloadAll') }}
-    </button>
+    <div class="stack convert-export-actions">
+      <button class="secondary" type="button" :disabled="!downloadableCount || loading" @click="downloadAll">
+        <Download :size="18" />{{ t('common.downloadAll') }}
+      </button>
+      <button
+        class="secondary replace-button"
+        type="button"
+        :disabled="loading || replacing || !replaceableCount"
+        :title="t('convert.replaceAllHint')"
+        @click="openReplaceConfirm"
+      >
+        <FileCheck2 :size="18" />{{ t('convert.replaceAll') }}
+      </button>
+    </div>
   </div>
   <Teleport to="body">
+    <div v-if="pendingFolder" class="modal-backdrop" role="presentation" @click.self="closeFolderScope">
+      <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-scope-title">
+        <div class="dialog-head">
+          <div class="dialog-icon folder-icon"><FolderOpen :size="22" /></div>
+          <h2 id="folder-scope-title">{{ t('convert.folderScopeTitle') }}</h2>
+        </div>
+        <div class="dialog-copy">
+          <p>{{ t('convert.folderScopeDesc', { name: pendingFolder.name }) }}</p>
+          <AppTooltip :label="pendingFolder.path" wrap>
+            <small class="dialog-path">{{ pendingFolder.path }}</small>
+          </AppTooltip>
+        </div>
+        <div class="dialog-actions">
+          <button class="ghost" type="button" :disabled="loading" @click="closeFolderScope">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="secondary" type="button" :disabled="loading" @click="confirmFolderScope(false)">
+            {{ t('convert.folderCurrentOnly') }}
+          </button>
+          <button class="primary" type="button" :disabled="loading" @click="confirmFolderScope(true)">
+            <FolderOpen :size="17" />{{ t('convert.folderRecursive') }}
+          </button>
+        </div>
+      </section>
+    </div>
+    <div v-if="replaceConfirmOpen" class="modal-backdrop" role="presentation" @click.self="closeReplaceConfirm">
+      <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="replace-title">
+        <div class="dialog-head">
+          <div class="dialog-icon"><FileCheck2 :size="22" /></div>
+          <h2 id="replace-title">{{ t('convert.replaceTitle') }}</h2>
+        </div>
+        <div class="dialog-copy">
+          <p>{{ t('convert.replaceDesc', { count: replaceableCount, skipped: replaceSkippedCount }) }}</p>
+          <label class="checkbox">
+            <input v-model="replaceBackup" type="checkbox" :disabled="replacing" />
+            <span>{{ t('convert.replaceBackup') }}</span>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="ghost" type="button" :disabled="replacing" @click="closeReplaceConfirm">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="danger" type="button" :disabled="replacing" @click="replaceAll">
+            <FileCheck2 :size="17" />{{ t('convert.replaceConfirm') }}
+          </button>
+        </div>
+      </section>
+    </div>
     <div v-if="clearConfirmOpen" class="modal-backdrop" role="presentation" @click.self="clearConfirmOpen = false">
       <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="clear-queue-title">
         <div class="dialog-head">

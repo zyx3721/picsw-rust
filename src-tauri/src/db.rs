@@ -92,6 +92,7 @@ pub fn init_db(data_dir: &Path) -> Result<Connection, String> {
         .map_err(|e| e.to_string())?;
     conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
     ensure_column(&conn, "conversion_tasks", "partial", "partial INTEGER NOT NULL DEFAULT 0")?;
+    ensure_column(&conn, "conversion_records", "document_index", "document_index INTEGER NOT NULL DEFAULT -1")?;
     Ok(conn)
 }
 

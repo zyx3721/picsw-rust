@@ -14,6 +14,10 @@ pub const LOCAL_CONVERT_TASK_TYPE: &str = "local_upload";
 /// 用户主动取消任务时引擎返回的固定错误
 pub const TASK_CANCELLED: &str = "任务已取消";
 
+fn default_document_index() -> i64 {
+    -1
+}
+
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct MarkdownRequest {
     #[serde(default)]
@@ -22,6 +26,10 @@ pub struct MarkdownRequest {
     pub content: String,
     #[serde(default)]
     pub target_config_id: i64,
+    #[serde(default)]
+    pub source_path: String,
+    #[serde(default = "default_document_index")]
+    pub document_index: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -165,20 +173,20 @@ pub async fn convert_one(
     };
     let Some(target) = target else {
         let err = "目标图床配置不存在".to_string();
-        write_failed_record(state, &document_filename(&req.filename), "unknown", "unknown", &err, task_id);
+        write_failed_record(state, &document_filename(&req.filename), "unknown", "unknown", &err, req.document_index, task_id);
         return Err(err);
     };
     let target_config = match decrypt_config_map(&target.encrypted_config) {
         Ok(config) => config,
         Err(err) => {
-            write_failed_record(state, &document_filename(&req.filename), "unknown", &target.picbed_type, &err, task_id);
+            write_failed_record(state, &document_filename(&req.filename), "unknown", &target.picbed_type, &err, req.document_index, task_id);
             return Err(err);
         }
     };
     let images = extract_markdown_images(&req.content);
     if images.is_empty() {
         let err = "未识别到图片地址".to_string();
-        write_failed_record(state, &document_filename(&req.filename), "unknown", "unknown", &err, task_id);
+        write_failed_record(state, &document_filename(&req.filename), "unknown", "unknown", &err, req.document_index, task_id);
         return Err(err);
     }
     let source_picbed = summarize_source_pic_beds(&images);
@@ -264,6 +272,7 @@ pub async fn convert_one(
                 image_count: changed as i64,
                 task_id,
                 converted_content: output.clone(),
+                document_index: req.document_index,
             },
         )?;
         save_record_details(&conn, record, &details);
@@ -434,6 +443,7 @@ pub async fn convert_local_one(
                 image_count: changed as i64,
                 task_id,
                 converted_content: output.clone(),
+                document_index: -1,
             },
         )?;
         save_record_details(&conn, record, &details);
@@ -555,6 +565,7 @@ fn write_failed_record(
     source_picbed: &str,
     target_picbed: &str,
     error_message: &str,
+    document_index: i64,
     task_id: Option<i64>,
 ) {
     let conn = lock_db(state);
@@ -569,6 +580,7 @@ fn write_failed_record(
             image_count: 0,
             task_id,
             converted_content: String::new(),
+            document_index,
         },
     );
 }
@@ -582,11 +594,12 @@ pub struct RecordInsert {
     pub image_count: i64,
     pub task_id: Option<i64>,
     pub converted_content: String,
+    pub document_index: i64,
 }
 
 pub fn insert_record(conn: &rusqlite::Connection, record: RecordInsert) -> Result<i64, String> {
     conn.execute(
-        "INSERT INTO conversion_records (original_filename, source_picbed, target_picbed, status, error_message, image_count, task_id, converted_content, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        "INSERT INTO conversion_records (original_filename, source_picbed, target_picbed, status, error_message, image_count, task_id, converted_content, document_index, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         rusqlite::params![
             record.original_filename,
             record.source_picbed,
@@ -596,6 +609,7 @@ pub fn insert_record(conn: &rusqlite::Connection, record: RecordInsert) -> Resul
             record.image_count,
             record.task_id,
             record.converted_content,
+            record.document_index,
             now_string(),
         ],
     )
@@ -618,7 +632,7 @@ pub fn save_record_details(conn: &rusqlite::Connection, record_id: i64, details:
 
 pub fn record_json(conn: &rusqlite::Connection, record_id: i64) -> Result<serde_json::Value, String> {
     conn.query_row(
-        "SELECT id, original_filename, source_picbed, target_picbed, status, error_message, image_count, task_id, converted_content, created_at FROM conversion_records WHERE id = ?1",
+        "SELECT id, original_filename, source_picbed, target_picbed, status, error_message, image_count, task_id, converted_content, document_index, created_at FROM conversion_records WHERE id = ?1",
         [record_id],
         |row| {
             Ok(serde_json::json!({
@@ -631,7 +645,8 @@ pub fn record_json(conn: &rusqlite::Connection, record_id: i64) -> Result<serde_
                 "image_count": row.get::<_, i64>(6)?,
                 "task_id": row.get::<_, Option<i64>>(7)?,
                 "converted_content": row.get::<_, Option<String>>(8)?,
-                "created_at": row.get::<_, String>(9)?,
+                "document_index": row.get::<_, i64>(9)?,
+                "created_at": row.get::<_, String>(10)?,
             }))
         },
     )
@@ -646,7 +661,7 @@ pub fn load_record_with_details(conn: &rusqlite::Connection, record_id: i64) -> 
 
 pub fn load_record(conn: &rusqlite::Connection, record_id: i64) -> Option<ConversionRecord> {
     conn.query_row(
-        "SELECT id, original_filename, source_picbed, target_picbed, status, error_message, image_count, task_id, converted_content, created_at FROM conversion_records WHERE id = ?1",
+        "SELECT id, original_filename, source_picbed, target_picbed, status, error_message, image_count, task_id, converted_content, document_index, created_at FROM conversion_records WHERE id = ?1",
         [record_id],
         |row| {
             Ok(ConversionRecord {
@@ -659,7 +674,8 @@ pub fn load_record(conn: &rusqlite::Connection, record_id: i64) -> Option<Conver
                 image_count: row.get(6)?,
                 task_id: row.get(7)?,
                 converted_content: row.get(8)?,
-                created_at: row.get(9)?,
+                document_index: row.get(9)?,
+                created_at: row.get(10)?,
                 details: None,
             })
         },
@@ -693,11 +709,45 @@ pub fn load_record_details(conn: &rusqlite::Connection, record_id: i64) -> Vec<C
 
 #[cfg(test)]
 mod tests {
-    use super::content_cache_key;
+    use super::{content_cache_key, insert_record, load_record, record_json, RecordInsert};
 
     #[test]
     fn content_cache_key_depends_on_bytes() {
         assert_eq!(content_cache_key(b"same"), content_cache_key(b"same"));
         assert_ne!(content_cache_key(b"same"), content_cache_key(b"other"));
+    }
+
+    #[test]
+    fn persists_document_index_on_records() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system time")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "picsw-record-{}-{stamp}",
+            std::process::id()
+        ));
+        let conn = crate::db::init_db(&dir).expect("init db");
+        let id = insert_record(
+            &conn,
+            RecordInsert {
+                original_filename: "a.md".to_string(),
+                source_picbed: "github".to_string(),
+                target_picbed: "gitee".to_string(),
+                status: "success".to_string(),
+                error_message: String::new(),
+                image_count: 1,
+                task_id: None,
+                converted_content: "content".to_string(),
+                document_index: 7,
+            },
+        )
+        .expect("insert record");
+        let record = load_record(&conn, id).expect("load record");
+        assert_eq!(record.document_index, 7);
+        let value = record_json(&conn, id).expect("record json");
+        assert_eq!(value["document_index"], 7);
+        drop(conn);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

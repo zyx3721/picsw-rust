@@ -19,6 +19,7 @@ export type ConversionRecord = {
   error_message?: string;
   image_count: number;
   converted_content?: string;
+  document_index?: number;
   details?: ConversionRecordDetail[];
   created_at: string;
 };
@@ -44,6 +45,8 @@ export type ConfigField = {
 
 export type PicbedTypeDef = { value: string; label: string; description: string; fields: ConfigField[] };
 
+export type BatchFileSource = 'file' | 'drop' | 'paste' | 'folder';
+
 export type BatchFile = {
   id: string;
   filename: string;
@@ -55,6 +58,33 @@ export type BatchFile = {
   error: string;
   details?: ConversionRecordDetail[];
   previewOpen?: boolean;
+  sourceKind: BatchFileSource;
+  sourcePath?: string;
+  relativePath?: string;
+  displayPath?: string;
+  actionError?: string;
+  replacedAt?: number;
+};
+
+export type ScannedMarkdown = {
+  filename: string;
+  path: string;
+  relativePath: string;
+  content: string;
+  size: number;
+};
+
+export type ReplaceMarkdownResult = {
+  path: string;
+  status: 'replaced' | 'failed';
+  backupPath: string;
+  error: string;
+};
+
+export type ReplaceMarkdownResponse = {
+  replaced: number;
+  failed: number;
+  results: ReplaceMarkdownResult[];
 };
 
 export type ConversionTask = {

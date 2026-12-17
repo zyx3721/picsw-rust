@@ -90,6 +90,16 @@ export function createWorkspaceRequest() {
           return await invoke<T>('test_config_draft', { req: body });
         case 'POST /api/files/write':
           return await invoke<T>('write_text_file', { path: body.path || '', content: body.content || '' });
+        case 'POST /api/files/scan-markdown':
+          return await invoke<T>('scan_markdown_directory', {
+            path: body.path || '',
+            recursive: body.recursive === true,
+          });
+        case 'POST /api/files/replace-markdown':
+          return await invoke<T>('replace_markdown_documents', {
+            files: Array.isArray(body.files) ? body.files : [],
+            backup: body.backup === true,
+          });
         case 'POST /api/local/scan-images':
           return await invoke<T>('scan_image_directory', { path: body.path || '' });
         case 'GET /api/convert/records':

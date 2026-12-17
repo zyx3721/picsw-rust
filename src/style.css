@@ -1841,6 +1841,14 @@ svg {
 .secondary:hover:not(:disabled) {
   background: #c9faf2;
 }
+.replace-button {
+  color: var(--danger);
+  border-color: rgba(180, 35, 24, 0.28);
+}
+.replace-button:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
 .ghost {
   background: transparent;
   color: var(--muted);
@@ -1928,6 +1936,19 @@ svg {
   height: 1px;
   opacity: 0;
   pointer-events: none;
+}
+.upload-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.upload-actions .upload-control {
+  font: inherit;
+}
+.folder-control {
+  padding: 0 14px;
 }
 .editor {
   min-height: 320px;
@@ -2157,6 +2178,19 @@ svg {
 }
 .batch-row small {
   color: var(--danger);
+}
+.batch-row small.batch-source-path {
+  color: var(--muted);
+  font-size: 12px;
+}
+.replace-badge {
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 700;
 }
 .config-row {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2880,6 +2914,11 @@ th {
   background: var(--danger-soft);
   border: 1px solid #ffd0cc;
 }
+.dialog-icon.folder-icon {
+  color: var(--primary-strong);
+  background: var(--primary-soft);
+  border-color: #a9efe6;
+}
 .password-dialog {
   width: min(460px, 100%);
 }
@@ -2909,6 +2948,15 @@ th {
 .dialog-copy p {
   color: var(--muted);
   line-height: 1.65;
+}
+.dialog-path {
+  color: var(--muted);
+  font-size: 12px;
+  direction: rtl;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dialog-actions {
   display: flex;
@@ -3557,6 +3605,9 @@ html.dark .secondary {
 html.dark .secondary:hover:not(:disabled) {
   background: rgba(20, 184, 166, 0.22);
 }
+html.dark .replace-button {
+  border-color: rgba(248, 113, 113, 0.35);
+}
 html.dark .danger {
   border-color: rgba(248, 113, 113, 0.35);
 }
@@ -3630,6 +3681,9 @@ html.dark .success-action:hover:not(:disabled) {
 }
 html.dark .dialog-icon {
   border-color: rgba(248, 113, 113, 0.35);
+}
+html.dark .dialog-icon.folder-icon {
+  border-color: rgba(45, 212, 191, 0.35);
 }
 html.dark .record-detail-icon,
 html.dark .password-dialog-icon,

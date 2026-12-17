@@ -2,7 +2,7 @@ import { computed, reactive, ref, type Ref } from 'vue';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { createClientId } from './api';
 import { isGithubImageURL, normalizeProxyURL, withGithubProxy } from './imageProxy';
-import type { BatchFile, ConversionRecord, ConversionTask, MarkdownImage, PicbedConfig, TaskDocumentProgress, TaskKind, TaskProgressStatus } from './types';
+import type { BatchFile, BatchFileSource, ConversionRecord, ConversionTask, MarkdownImage, PicbedConfig, ReplaceMarkdownResponse, ReplaceMarkdownResult, ScannedMarkdown, TaskDocumentProgress, TaskKind, TaskProgressStatus } from './types';
 import { t } from '../../i18n';
 import { localizeBackendText } from '../../i18n/errorText';
 
@@ -77,8 +77,13 @@ export function useWorkspaceConvert({
   const githubProxyDialogOpen = ref(false);
   const githubProxyEnabled = ref(true);
   const githubProxyURL = ref('https://gh-proxy.com/');
+  const pendingFolder = ref<{ path: string; name: string } | null>(null);
+  const replaceConfirmOpen = ref(false);
+  const replaceBackup = ref(false);
+  const replacing = ref(false);
   let activeTaskId = 0;
   let pollVersion = 0;
+  let quotaWarningShown = false;
 
   const targetConfigs = computed(() => configs.value);
   const defaultTarget = computed(() => targetConfigs.value.find(item => item.is_default) || targetConfigs.value[0]);
@@ -87,6 +92,17 @@ export function useWorkspaceConvert({
   );
   const totalImages = computed(() => batchFiles.value.reduce((sum, item) => sum + item.images.length, 0));
   const convertedCount = computed(() => batchFiles.value.filter(item => item.status === 'success').length);
+  const downloadableCount = computed(() => batchFiles.value.filter(item => item.convertedContent).length);
+  const replaceableCount = computed(
+    () =>
+      batchFiles.value.filter(
+        item =>
+          (item.status === 'success' || item.status === 'partial') &&
+          item.convertedContent &&
+          item.sourcePath
+      ).length
+  );
+  const replaceSkippedCount = computed(() => batchFiles.value.length - replaceableCount.value);
   const isBatchAnalyzed = computed(
     () => batchFiles.value.length > 0 && batchFiles.value.every(item => item.status === 'analyzed')
   );
@@ -106,6 +122,13 @@ export function useWorkspaceConvert({
   function selectTargetConfig(id: number) {
     convertForm.target_config_id = id;
     targetDropdownOpen.value = false;
+  }
+  function ensureQueueEditable() {
+    if (activeTaskId || loading.value) {
+      showError(t('msg.convert.taskRunning'));
+      return false;
+    }
+    return true;
   }
 
   function readPersistedConvertWorkspace() {
@@ -129,7 +152,10 @@ export function useWorkspaceConvert({
       };
       localStorage.setItem(CONVERT_WORKSPACE_STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Storage may be unavailable in private mode; conversion itself should continue.
+      if (!quotaWarningShown) {
+        quotaWarningShown = true;
+        showMessage(t('msg.convert.queueTooLarge'));
+      }
     }
   }
   function clearPersistedConvertWorkspace() {
@@ -147,6 +173,11 @@ export function useWorkspaceConvert({
     targetDropdownOpen.value = false;
     pasteForm.filename = 'pasted.md';
     pasteForm.content = '';
+    pendingFolder.value = null;
+    replaceConfirmOpen.value = false;
+    replaceBackup.value = false;
+    replacing.value = false;
+    quotaWarningShown = false;
     persistConvertWorkspace();
     batchFiles.value = [];
     closeGithubProxyDialog();
@@ -164,21 +195,39 @@ export function useWorkspaceConvert({
     });
   }
   function applyTaskRecords(data: ConvertTaskData) {
+    const recordsByIndex = new Map<number, ConversionRecord>();
     const recordsByFilename = new Map<string, ConversionRecord[]>();
+    const pendingByPosition: ConversionRecord[] = [];
     for (const record of data.records) {
+      const indexed =
+        typeof record.document_index === 'number' &&
+        record.document_index >= 0 &&
+        record.document_index < batchFiles.value.length;
+      if (indexed) {
+        recordsByIndex.set(record.document_index as number, record);
+        continue;
+      }
+      pendingByPosition.push(record);
       const filename = record.original_filename || '';
       recordsByFilename.set(filename, [...(recordsByFilename.get(filename) || []), record]);
     }
-    const canFallbackToPosition = data.records.length === batchFiles.value.length;
+    const canFallbackToPosition =
+      recordsByIndex.size === 0 && pendingByPosition.length === batchFiles.value.length;
 
     for (const [index, file] of batchFiles.value.entries()) {
-      const filenameRecords = recordsByFilename.get(file.filename) || [];
-      const record = filenameRecords.shift() || (canFallbackToPosition ? data.records[index] : undefined);
-      if (filenameRecords.length) {
-        recordsByFilename.set(file.filename, filenameRecords);
-      } else {
-        recordsByFilename.delete(file.filename);
+      let record = recordsByIndex.get(index);
+      if (!record) {
+        const filenameRecords = recordsByFilename.get(file.filename) || [];
+        record = filenameRecords.shift();
+        if (filenameRecords.length) {
+          recordsByFilename.set(file.filename, filenameRecords);
+        } else {
+          recordsByFilename.delete(file.filename);
+        }
+        if (!record && canFallbackToPosition) record = pendingByPosition[index];
       }
+      file.actionError = '';
+      file.replacedAt = undefined;
       if (!record) {
         file.status = 'failed';
         file.convertedContent = '';
@@ -194,7 +243,8 @@ export function useWorkspaceConvert({
       file.details = record.details || [];
     }
   }
-  async function addMarkdownFiles(fileList: FileList | File[]) {
+  async function addMarkdownFiles(fileList: FileList | File[], sourceKind: BatchFileSource = 'file') {
+    if (!ensureQueueEditable()) return;
     const candidates = Array.from(fileList).filter(file => file.name.toLowerCase().endsWith('.md'));
     if (!candidates.length) {
       showError(t('msg.needMdFiles'));
@@ -223,6 +273,7 @@ export function useWorkspaceConvert({
         status: 'ready' as const,
         error: '',
         previewOpen: false,
+        sourceKind,
       }))
     );
     batchFiles.value = [...batchFiles.value, ...loaded];
@@ -230,16 +281,111 @@ export function useWorkspaceConvert({
     if (skipped > 0) showMessage(t('msg.convert.addedFilesSkipped', { added: loaded.length, skipped }));
     else showMessage(t('msg.convert.addedFiles', { count: loaded.length }));
   }
+  function folderDisplayName(path: string) {
+    const normalized = path.replace(/[\\/]+$/, '');
+    const parts = normalized.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] || normalized;
+  }
+  function addScannedMarkdownFiles(docs: ScannedMarkdown[], rootName: string) {
+    const existingPaths = new Set(
+      batchFiles.value
+        .map(file => file.sourcePath)
+        .filter((path): path is string => Boolean(path))
+        .map(path => path.trim())
+    );
+    const added: BatchFile[] = [];
+    let skipped = 0;
+    for (const doc of docs) {
+      const sourcePath = (doc.path || '').trim();
+      if (!sourcePath || existingPaths.has(sourcePath)) {
+        skipped += 1;
+        continue;
+      }
+      existingPaths.add(sourcePath);
+      const relativePath = (doc.relativePath || doc.filename || 'document.md').replace(/\\/g, '/');
+      added.push({
+        id: `folder-${createClientId()}`,
+        filename: doc.filename || relativePath.split('/').pop() || 'document.md',
+        content: doc.content || '',
+        images: [],
+        convertedContent: '',
+        changed: 0,
+        status: 'ready',
+        error: '',
+        previewOpen: false,
+        sourceKind: 'folder',
+        sourcePath,
+        relativePath,
+        displayPath: rootName ? `${rootName}/${relativePath}` : relativePath,
+      });
+    }
+    if (added.length) batchFiles.value = [...batchFiles.value, ...added];
+    if (added.length) persistConvertWorkspace();
+    return { added: added.length, skipped };
+  }
+  async function chooseMarkdownFolder() {
+    if (!ensureQueueEditable()) return;
+    try {
+      const directory = await open({ directory: true, multiple: false, title: t('convert.chooseFolder') });
+      if (typeof directory !== 'string' || !directory) return;
+      pendingFolder.value = { path: directory, name: folderDisplayName(directory) };
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('msg.convert.folderScanFailed'));
+    }
+  }
+  async function confirmFolderScope(recursive: boolean) {
+    const folder = pendingFolder.value;
+    if (!folder) return;
+    if (!ensureQueueEditable()) {
+      pendingFolder.value = null;
+      return;
+    }
+    pendingFolder.value = null;
+    loading.value = true;
+    try {
+      const data = await request<{
+        rootName?: string;
+        documents?: ScannedMarkdown[];
+        truncated?: boolean;
+        skipped?: number;
+      }>('/api/files/scan-markdown', {
+        method: 'POST',
+        body: JSON.stringify({ path: folder.path, recursive }),
+      });
+      const documents = (data.documents || []).map(document => ({
+        ...document,
+        relativePath: document.relativePath || document.filename,
+      }));
+      if (!documents.length) {
+        showMessage(t('msg.convert.folderEmpty'));
+        return;
+      }
+      const result = addScannedMarkdownFiles(documents, data.rootName || folder.name);
+      const skipped = result.skipped + (data.skipped || 0);
+      if (skipped > 0) {
+        showMessage(t('msg.convert.folderAddedSkipped', { added: result.added, skipped }));
+      } else if (data.truncated) {
+        showMessage(t('msg.convert.folderTruncated', { count: result.added }));
+      } else {
+        showMessage(t('msg.convert.folderAdded', { count: result.added }));
+      }
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('msg.convert.folderScanFailed'));
+    } finally {
+      loading.value = false;
+    }
+  }
   async function handleFiles(event: Event) {
     const input = event.target as HTMLInputElement;
-    await addMarkdownFiles(input.files || []);
+    await addMarkdownFiles(input.files || [], 'file');
     input.value = '';
   }
   async function handleFileDrop(event: DragEvent) {
     uploadDragActive.value = false;
-    await addMarkdownFiles(event.dataTransfer?.files || []);
+    await addMarkdownFiles(event.dataTransfer?.files || [], 'drop');
   }
   function addPastedDocument() {
+    if (!ensureQueueEditable()) return;
     if (!pasteForm.content.trim()) {
       showError(t('msg.convert.needPasteContent'));
       return;
@@ -259,12 +405,14 @@ export function useWorkspaceConvert({
       status: 'ready',
       error: '',
       previewOpen: false,
+      sourceKind: 'paste',
     });
     pasteForm.content = '';
     persistConvertWorkspace();
     showMessage(t('msg.convert.addedPaste'));
   }
   function removeBatchFile(id: string) {
+    if (!ensureQueueEditable()) return;
     batchFiles.value = batchFiles.value.filter(item => item.id !== id);
     persistConvertWorkspace();
   }
@@ -393,7 +541,11 @@ export function useWorkspaceConvert({
     const state = readPersistedConvertWorkspace();
     if (!state) return null;
     convertForm.target_config_id = state.targetConfigId || defaultTarget.value?.id || 0;
-    batchFiles.value = state.batchFiles;
+    batchFiles.value = state.batchFiles.map(file => ({
+      ...file,
+      sourceKind: file.sourceKind || (file.sourcePath ? 'folder' : 'file'),
+      actionError: file.actionError || '',
+    }));
     if (!state.activeTaskId) return null;
 
     loading.value = true;
@@ -436,6 +588,7 @@ export function useWorkspaceConvert({
         target_config_id: convertForm.target_config_id,
         filename: file.filename,
         content: githubProxyURLForConvert ? withGithubProxy(file.content, githubProxyURLForConvert) : file.content,
+        source_path: file.sourcePath || '',
       }));
       const created = await request<{ task: ConversionTask }>('/api/convert/tasks', {
         method: 'POST',
@@ -528,21 +681,121 @@ export function useWorkspaceConvert({
       showError(err instanceof Error ? err.message : t('records.saveFailed'));
     }
   }
+  function safeRelativePath(file: BatchFile) {
+    const raw = (file.sourceKind === 'folder' ? file.relativePath : '') || file.filename || 'converted.md';
+    const parts = raw
+      .replace(/\\/g, '/')
+      .split('/')
+      .filter(part => part && part !== '.' && part !== '..');
+    return parts.join('/') || 'converted.md';
+  }
+  function uniqueDownloadPath(directory: string, relativePath: string, used: Set<string>) {
+    const baseDir = directory.replace(/[\\/]+$/, '');
+    const build = (relative: string) => `${baseDir}/${relative}`;
+    const candidate = build(relativePath);
+    if (!used.has(candidate.toLowerCase())) {
+      used.add(candidate.toLowerCase());
+      return candidate;
+    }
+    const slash = relativePath.lastIndexOf('/');
+    const dirPart = slash >= 0 ? relativePath.slice(0, slash + 1) : '';
+    const name = slash >= 0 ? relativePath.slice(slash + 1) : relativePath;
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const extension = dot > 0 ? name.slice(dot) : '';
+    for (let index = 2; index < 1000; index += 1) {
+      const next = build(`${dirPart}${base} (${index})${extension}`);
+      if (!used.has(next.toLowerCase())) {
+        used.add(next.toLowerCase());
+        return next;
+      }
+    }
+    throw new Error(t('msg.convert.downloadFailed'));
+  }
   async function downloadAll() {
     const targets = batchFiles.value.filter(file => file.convertedContent);
     if (!targets.length) return;
     try {
       const directory = await open({ directory: true, title: t('msg.chooseSaveDir'), multiple: false });
       if (typeof directory !== 'string' || !directory) return;
+      const used = new Set<string>();
+      let saved = 0;
+      let failed = 0;
       for (const file of targets) {
-        await request('/api/files/write', {
-          method: 'POST',
-          body: JSON.stringify({ path: `${directory}/${file.filename || 'converted.md'}`, content: file.convertedContent }),
-        });
+        try {
+          const targetPath = uniqueDownloadPath(directory, safeRelativePath(file), used);
+          await request('/api/files/write', {
+            method: 'POST',
+            body: JSON.stringify({ path: targetPath, content: file.convertedContent }),
+          });
+          file.actionError = '';
+          saved += 1;
+        } catch (err) {
+          file.actionError = err instanceof Error ? err.message : t('msg.convert.downloadFailed');
+          failed += 1;
+        }
       }
-      showMessage(t('msg.convert.savedCount', { count: targets.length }));
+      if (failed > 0) showError(t('msg.convert.downloadDonePartial', { saved, failed }));
+      else showMessage(t('msg.convert.savedCount', { count: saved }));
     } catch (err) {
       showError(err instanceof Error ? err.message : t('records.saveFailed'));
+    }
+  }
+  function openReplaceConfirm() {
+    if (!replaceableCount.value) {
+      showMessage(t('msg.convert.replaceNothing'));
+      return;
+    }
+    replaceBackup.value = false;
+    replaceConfirmOpen.value = true;
+  }
+  async function replaceAll() {
+    if (replacing.value) return;
+    const targets = batchFiles.value.filter(
+      file =>
+        (file.status === 'success' || file.status === 'partial') &&
+        file.convertedContent &&
+        file.sourcePath
+    );
+    if (!targets.length) {
+      replaceConfirmOpen.value = false;
+      showMessage(t('msg.convert.replaceNothing'));
+      return;
+    }
+    replacing.value = true;
+    try {
+      const data = await request<ReplaceMarkdownResponse>('/api/files/replace-markdown', {
+        method: 'POST',
+        body: JSON.stringify({
+          files: targets.map(file => ({ path: file.sourcePath || '', content: file.convertedContent })),
+          backup: replaceBackup.value,
+        }),
+      });
+      const resultsByPath = new Map<string, ReplaceMarkdownResult>();
+      for (const result of data.results || []) {
+        resultsByPath.set((result.path || '').trim(), result);
+      }
+      let replaced = 0;
+      for (const file of targets) {
+        const result = resultsByPath.get((file.sourcePath || '').trim());
+        if (result?.status === 'replaced') {
+          file.replacedAt = Date.now();
+          file.actionError = '';
+          replaced += 1;
+        } else {
+          file.actionError = result?.error || t('msg.convert.replaceFailed');
+        }
+      }
+      replaceConfirmOpen.value = false;
+      const failed = targets.length - replaced;
+      if (failed === 0) showMessage(t('msg.convert.replaceDone', { count: replaced }));
+      else if (replaced > 0) showError(t('msg.convert.replaceDonePartial', { replaced, failed }));
+      else showError(t('msg.convert.replaceFailed'));
+      persistConvertWorkspace();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : t('msg.convert.replaceFailed'));
+    } finally {
+      replacing.value = false;
     }
   }
   function togglePreview(file: BatchFile) {
@@ -573,6 +826,13 @@ export function useWorkspaceConvert({
     selectedTargetConfig,
     totalImages,
     convertedCount,
+    downloadableCount,
+    replaceableCount,
+    replaceSkippedCount,
+    pendingFolder,
+    replaceConfirmOpen,
+    replaceBackup,
+    replacing,
     canConvertBatch,
     hasGithubImages,
     statusLabel,
@@ -586,6 +846,8 @@ export function useWorkspaceConvert({
     resetConvertForm,
     handleFiles,
     handleFileDrop,
+    chooseMarkdownFolder,
+    confirmFolderScope,
     addPastedDocument,
     removeBatchFile,
     clearBatchFiles,
@@ -595,6 +857,8 @@ export function useWorkspaceConvert({
     confirmGithubProxyConvert,
     downloadFile,
     downloadAll,
+    openReplaceConfirm,
+    replaceAll,
     togglePreview,
     changedLines,
   };

@@ -9,6 +9,8 @@ use crate::task_queue::{self, safe_local_task_name};
 use crate::AppState;
 
 const MAX_LOCAL_BATCH_BYTES: usize = 256 << 20;
+const MAX_CONVERT_FILES: usize = 100;
+const MAX_CONVERT_BYTES: usize = 32 << 20;
 
 #[derive(Debug, Deserialize)]
 pub struct CreateConvertTaskRequest {
@@ -54,20 +56,32 @@ pub fn analyze_markdown(req: MarkdownRequest) -> Value {
 pub async fn create_convert_task(state: State<'_, AppState>, req: CreateConvertTaskRequest) -> Result<Value, String> {
     let mut files = req.files;
     let mut seen = std::collections::HashSet::new();
-    files.retain(|file| seen.insert(document_name_key(&file.filename)));
+    files.retain(|file| {
+        let key = if file.source_path.trim().is_empty() {
+            format!("name:{}", document_name_key(&file.filename))
+        } else {
+            format!("path:{}", file.source_path.trim())
+        };
+        seen.insert(key)
+    });
     if files.is_empty() {
         return Err("请至少上传一个 Markdown 文件".to_string());
     }
-    if files.len() > 20 {
-        return Err("单次最多转换 20 个 Markdown 文件".to_string());
+    if files.len() > MAX_CONVERT_FILES {
+        return Err(format!("单次最多转换 {MAX_CONVERT_FILES} 个 Markdown 文件"));
     }
-    for file in files.iter_mut() {
+    let total_bytes: usize = files.iter().map(|file| file.content.len()).sum();
+    if total_bytes > MAX_CONVERT_BYTES {
+        return Err("转换内容总大小不能超过 32MB".to_string());
+    }
+    for (index, file) in files.iter_mut().enumerate() {
         if file.target_config_id == 0 {
             file.target_config_id = req.target_config_id;
         }
         if file.target_config_id == 0 {
             return Err("请先选择目标图床配置".to_string());
         }
+        file.document_index = index as i64;
     }
     let payload = serde_json::to_string(&files).map_err(|_| "转换任务载荷生成失败".to_string())?;
     let task_id = {
