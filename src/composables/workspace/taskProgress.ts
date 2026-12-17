@@ -1,8 +1,9 @@
 import { computed, reactive, ref } from 'vue';
 import { t } from '../../i18n';
 import type { TaskDocumentProgress, TaskKind, TaskProgressState, TaskProgressStatus } from './types';
+import type { WorkspaceStorage } from './workspaceStorage';
 
-const TASK_SESSIONS_STORAGE_KEY = 'picbed_task_sessions';
+export const TASK_SESSIONS_STORAGE_KEY = 'picbed_task_sessions';
 const TASK_PROGRESS_STATUSES: TaskProgressStatus[] = ['idle', 'running', 'success', 'failed', 'interrupted', 'cancelled'];
 const TASK_DOCUMENT_STATUSES: TaskDocumentProgress['status'][] = ['queued', 'running', 'success', 'partial', 'failed', 'skipped', 'interrupted', 'cancelled'];
 
@@ -155,7 +156,7 @@ function applyUpdate(state: TaskProgressState, input: UpdateTaskInput) {
   if (input.status !== undefined) state.status = input.status;
 }
 
-export function useTaskProgress() {
+export function useTaskProgress(storage: WorkspaceStorage) {
   const taskProgress = reactive<TaskProgressState>(emptyTaskState());
   const taskSessions = reactive<Record<string, TaskProgressSession>>({});
   const activeSessionId = ref('');
@@ -172,18 +173,18 @@ export function useTaskProgress() {
       ).length
   );
 
+  let restored = false;
+
   function persistTaskSessions() {
-    try {
-      const sessions = Object.values(taskSessions).sort((left, right) => right.updatedAt - left.updatedAt);
-      localStorage.setItem(TASK_SESSIONS_STORAGE_KEY, JSON.stringify({ sessions, savedAt: Date.now() }));
-    } catch {
-      return;
-    }
+    const sessions = Object.values(taskSessions).sort((left, right) => right.updatedAt - left.updatedAt);
+    storage.set(TASK_SESSIONS_STORAGE_KEY, JSON.stringify({ sessions, savedAt: Date.now() }));
   }
 
   function restoreTaskSessions() {
+    if (restored) return;
+    restored = true;
     try {
-      const raw = localStorage.getItem(TASK_SESSIONS_STORAGE_KEY);
+      const raw = storage.get(TASK_SESSIONS_STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as { sessions?: unknown };
       if (!Array.isArray(parsed.sessions)) return;
@@ -202,8 +203,6 @@ export function useTaskProgress() {
       return;
     }
   }
-
-  restoreTaskSessions();
 
   function nextSessionId() {
     sessionSequence += 1;
@@ -397,6 +396,7 @@ export function useTaskProgress() {
     dismissTaskProgress,
     clearFinishedTaskProgress,
     closeTaskProgress,
+    restoreTaskSessions,
   };
 }
 

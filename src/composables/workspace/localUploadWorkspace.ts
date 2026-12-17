@@ -22,9 +22,10 @@ import { t } from '../../i18n';
 import { localizeBackendText } from '../../i18n/errorText';
 import { createMarkdownImagePattern, markdownImageURL } from './markdownImage';
 import { taskFailureDetail } from './taskProgress';
+import type { WorkspaceStorage } from './workspaceStorage';
 
 type WorkspaceRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
-const LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY = 'picbed_local_upload_workspace';
+export const LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY = 'picbed_local_upload_workspace';
 
 type LocalTaskData = { task: ConversionTask; records: ConversionRecord[]; documents?: TaskDocumentProgress[]; resumable?: boolean };
 
@@ -38,6 +39,7 @@ type PersistedLocalUploadWorkspace = {
 type LocalUploadWorkspaceDeps = {
   configs: Ref<PicbedConfig[]>;
   request: WorkspaceRequest;
+  storage: WorkspaceStorage;
   showMessage: (text: string) => void;
   showError: (text: string) => void;
   clearNotice: () => void;
@@ -81,6 +83,7 @@ function waitForNextPoll(ms: number) {
 export function useWorkspaceLocalUpload({
   configs,
   request,
+  storage,
   showMessage,
   showError,
   clearNotice,
@@ -164,7 +167,7 @@ export function useWorkspaceLocalUpload({
   }
   function readPersistedLocalUploadWorkspace() {
     try {
-      const raw = localStorage.getItem(LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY);
+      const raw = storage.get(LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY);
       if (!raw) return null;
       const state = JSON.parse(raw) as PersistedLocalUploadWorkspace;
       if (!Array.isArray(state.localDocuments)) return null;
@@ -181,13 +184,13 @@ export function useWorkspaceLocalUpload({
         activeTaskId: taskId || undefined,
         savedAt: Date.now(),
       };
-      localStorage.setItem(LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY, JSON.stringify(state));
+      storage.set(LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Browser storage may be unavailable; the backend task still continues.
+      showError(t('msg.workspace.saveFailed'));
     }
   }
   function clearPersistedLocalUploadWorkspace() {
-    localStorage.removeItem(LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY);
+    storage.remove(LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY);
   }
   function stopLocalUploadTaskPolling() {
     localPollVersion += 1;

@@ -534,7 +534,7 @@ export const en: Record<keyof typeof zh, string> = {
   'msg.convert.replaceFailed': 'Failed to replace original documents',
   'msg.convert.downloadDonePartial': 'Saved {saved} documents; {failed} failed',
   'msg.convert.downloadFailed': 'Failed to write converted results',
-  'msg.convert.queueTooLarge': 'The queue is large; it may not fully restore after restart. Download or replace the results soon',
+  'msg.workspace.saveFailed': 'Failed to save queue data; check disk space and try again',
 
   'msg.local.statusReady': 'Pending match',
   'msg.local.statusMatched': 'Matched',

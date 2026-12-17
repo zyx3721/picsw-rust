@@ -82,6 +82,12 @@ export function createWorkspaceRequest() {
       switch (route) {
         case 'GET /api/picbed/types':
           return await invoke<T>('get_picbed_types');
+        case 'POST /api/workspace/load':
+          return await invoke<T>('load_workspace_state', { key: body.key || '' });
+        case 'POST /api/workspace/save':
+          return await invoke<T>('save_workspace_state', { key: body.key || '', value: body.value || '' });
+        case 'POST /api/workspace/delete':
+          return await invoke<T>('delete_workspace_state', { key: body.key || '' });
         case 'GET /api/picbed/configs':
           return await invoke<T>('list_configs');
         case 'POST /api/picbed/configs':

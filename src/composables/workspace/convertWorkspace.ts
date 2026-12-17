@@ -7,9 +7,10 @@ import type { BatchFile, BatchFileSource, ConversionRecord, ConversionTask, Mark
 import { t } from '../../i18n';
 import { localizeBackendText } from '../../i18n/errorText';
 import { taskFailureDetail } from './taskProgress';
+import type { WorkspaceStorage } from './workspaceStorage';
 
 type WorkspaceRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
-const CONVERT_WORKSPACE_STORAGE_KEY = 'picbed_convert_workspace';
+export const CONVERT_WORKSPACE_STORAGE_KEY = 'picbed_convert_workspace';
 
 type ConvertTaskData = { task: ConversionTask; records: ConversionRecord[]; documents?: TaskDocumentProgress[]; resumable?: boolean };
 
@@ -35,6 +36,7 @@ function waitForNextPoll(ms: number) {
 type ConvertWorkspaceDeps = {
   configs: Ref<PicbedConfig[]>;
   request: WorkspaceRequest;
+  storage: WorkspaceStorage;
   showMessage: (text: string) => void;
   showError: (text: string) => void;
   clearNotice: () => void;
@@ -64,6 +66,7 @@ type ConvertWorkspaceDeps = {
 export function useWorkspaceConvert({
   configs,
   request,
+  storage,
   showMessage,
   showError,
   clearNotice,
@@ -88,7 +91,6 @@ export function useWorkspaceConvert({
   const replacing = ref(false);
   let activeTaskId = 0;
   let pollVersion = 0;
-  let quotaWarningShown = false;
 
   const targetConfigs = computed(() => configs.value);
   const defaultTarget = computed(() => targetConfigs.value.find(item => item.is_default) || targetConfigs.value[0]);
@@ -138,7 +140,7 @@ export function useWorkspaceConvert({
 
   function readPersistedConvertWorkspace() {
     try {
-      const raw = localStorage.getItem(CONVERT_WORKSPACE_STORAGE_KEY);
+      const raw = storage.get(CONVERT_WORKSPACE_STORAGE_KEY);
       if (!raw) return null;
       const state = JSON.parse(raw) as PersistedConvertWorkspace;
       if (!Array.isArray(state.batchFiles)) return null;
@@ -155,16 +157,13 @@ export function useWorkspaceConvert({
         activeTaskId: taskId || undefined,
         savedAt: Date.now(),
       };
-      localStorage.setItem(CONVERT_WORKSPACE_STORAGE_KEY, JSON.stringify(state));
+      storage.set(CONVERT_WORKSPACE_STORAGE_KEY, JSON.stringify(state));
     } catch {
-      if (!quotaWarningShown) {
-        quotaWarningShown = true;
-        showMessage(t('msg.convert.queueTooLarge'));
-      }
+      showError(t('msg.workspace.saveFailed'));
     }
   }
   function clearPersistedConvertWorkspace() {
-    localStorage.removeItem(CONVERT_WORKSPACE_STORAGE_KEY);
+    storage.remove(CONVERT_WORKSPACE_STORAGE_KEY);
   }
   function stopConvertTaskPolling() {
     pollVersion += 1;
@@ -182,7 +181,6 @@ export function useWorkspaceConvert({
     replaceConfirmOpen.value = false;
     replaceBackup.value = false;
     replacing.value = false;
-    quotaWarningShown = false;
     persistConvertWorkspace();
     batchFiles.value = [];
     closeGithubProxyDialog();

@@ -84,6 +84,19 @@ CREATE TABLE IF NOT EXISTS conversion_record_details (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_conversion_record_details_record_id ON conversion_record_details(record_id);
+
+CREATE TABLE IF NOT EXISTS workspace_states (
+    key TEXT PRIMARY KEY,
+    chunk_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS workspace_state_chunks (
+    key TEXT NOT NULL,
+    chunk_index INTEGER NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (key, chunk_index)
+);
 "#;
 
 pub fn init_db(data_dir: &Path) -> Result<Connection, String> {

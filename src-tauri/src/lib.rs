@@ -185,6 +185,9 @@ pub fn run() {
             commands::update::install::open_update_package,
             commands::window::exit_app,
             commands::window::hide_main_window,
+            commands::workspace::load_workspace_state,
+            commands::workspace::save_workspace_state,
+            commands::workspace::delete_workspace_state,
         ])
         .build(tauri::generate_context!())
         .expect("error while building picsw-rust");

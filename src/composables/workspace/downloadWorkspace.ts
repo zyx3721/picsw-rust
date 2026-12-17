@@ -16,10 +16,11 @@ import type {
 import { t } from '../../i18n';
 import { localizeBackendText } from '../../i18n/errorText';
 import { taskFailureDetail } from './taskProgress';
+import type { WorkspaceStorage } from './workspaceStorage';
 
 type WorkspaceRequest = <T>(path: string, options?: RequestInit) => Promise<T>;
 
-const DOWNLOAD_WORKSPACE_STORAGE_KEY = 'picbed_download_workspace';
+export const DOWNLOAD_WORKSPACE_STORAGE_KEY = 'picbed_download_workspace';
 const LEGACY_DOWNLOAD_DIR_STORAGE_KEY = 'picbed_download_target_dir';
 
 type DownloadTaskData = {
@@ -39,6 +40,7 @@ type PersistedDownloadWorkspace = {
 
 type DownloadWorkspaceDeps = {
   request: WorkspaceRequest;
+  storage: WorkspaceStorage;
   showMessage: (text: string) => void;
   showError: (text: string) => void;
   loading: Ref<boolean>;
@@ -86,6 +88,7 @@ function waitForNextPoll(ms: number) {
 
 export function useWorkspaceDownload({
   request,
+  storage,
   showMessage,
   showError,
   loading,
@@ -143,7 +146,7 @@ export function useWorkspaceDownload({
 
   function readPersistedDownloadWorkspace() {
     try {
-      const raw = localStorage.getItem(DOWNLOAD_WORKSPACE_STORAGE_KEY);
+      const raw = storage.get(DOWNLOAD_WORKSPACE_STORAGE_KEY);
       if (!raw) return null;
       const state = JSON.parse(raw) as PersistedDownloadWorkspace;
       if (!Array.isArray(state.documents)) return null;
@@ -162,9 +165,9 @@ export function useWorkspaceDownload({
         activeTaskId: taskId || undefined,
         savedAt: Date.now(),
       };
-      localStorage.setItem(DOWNLOAD_WORKSPACE_STORAGE_KEY, JSON.stringify(state));
+      storage.set(DOWNLOAD_WORKSPACE_STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // 本地存储不可用时任务仍由后端继续执行
+      showError(t('msg.workspace.saveFailed'));
     }
   }
 
@@ -186,7 +189,7 @@ export function useWorkspaceDownload({
   }
 
   function clearPersistedDownloadWorkspace() {
-    localStorage.removeItem(DOWNLOAD_WORKSPACE_STORAGE_KEY);
+    storage.remove(DOWNLOAD_WORKSPACE_STORAGE_KEY);
   }
 
   function folderDisplayName(path: string) {

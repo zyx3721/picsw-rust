@@ -3,12 +3,13 @@ import { createCloseBehavior } from './workspace/closeBehavior';
 import { useWorkspaceConfigActions } from './workspace/configActions';
 import { useWorkspaceConfigForm } from './workspace/configForm';
 import { useWorkspaceCloudSync } from './workspace/cloudSyncWorkspace';
-import { useWorkspaceConvert } from './workspace/convertWorkspace';
-import { useWorkspaceDownload } from './workspace/downloadWorkspace';
-import { useWorkspaceLocalUpload } from './workspace/localUploadWorkspace';
+import { useWorkspaceConvert, CONVERT_WORKSPACE_STORAGE_KEY } from './workspace/convertWorkspace';
+import { useWorkspaceDownload, DOWNLOAD_WORKSPACE_STORAGE_KEY } from './workspace/downloadWorkspace';
+import { useWorkspaceLocalUpload, LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY } from './workspace/localUploadWorkspace';
 import { useWorkspaceNotices } from './workspace/notices';
 import { createWorkspaceRequest } from './workspace/request';
-import { useTaskProgress } from './workspace/taskProgress';
+import { createWorkspaceStorage } from './workspace/workspaceStorage';
+import { useTaskProgress, TASK_SESSIONS_STORAGE_KEY } from './workspace/taskProgress';
 import { createUpdateChecker } from './workspace/updateChecker';
 import { useWorkspaceData } from './workspace/workspaceData';
 import type { ConversionRecord, PicbedConfig, WorkspaceTab } from './workspace/types';
@@ -19,6 +20,8 @@ export function usePicbedWorkspace() {
   const { toast, toastKind, toastNoticeKey, showMessage, showError, clearNotice, clearToastTimer } =
     useWorkspaceNotices();
   const loading = ref(false);
+  const request = createWorkspaceRequest();
+  const workspaceStorage = createWorkspaceStorage(request, () => showError(t('msg.workspace.saveFailed')));
   const {
     taskProgress,
     taskProgressSessions,
@@ -32,7 +35,8 @@ export function usePicbedWorkspace() {
     dismissTaskProgress,
     clearFinishedTaskProgress,
     closeTaskProgress,
-  } = useTaskProgress();
+    restoreTaskSessions,
+  } = useTaskProgress(workspaceStorage);
 
   const configs = ref<PicbedConfig[]>([]);
   const {
@@ -83,7 +87,6 @@ export function usePicbedWorkspace() {
     handleConfigTypeChange();
   }
 
-  const request = createWorkspaceRequest();
   let reloadRecords: () => Promise<void> = async () => {};
   const {
     convertForm,
@@ -139,6 +142,7 @@ export function usePicbedWorkspace() {
   } = useWorkspaceConvert({
     configs,
     request,
+    storage: workspaceStorage,
     showMessage,
     showError,
     clearNotice,
@@ -205,6 +209,7 @@ export function usePicbedWorkspace() {
   } = useWorkspaceLocalUpload({
     configs,
     request,
+    storage: workspaceStorage,
     showMessage,
     showError,
     clearNotice,
@@ -248,6 +253,7 @@ export function usePicbedWorkspace() {
     markCancelledState: markDownloadCancelledState,
   } = useWorkspaceDownload({
     request,
+    storage: workspaceStorage,
     showMessage,
     showError,
     loading,
@@ -463,7 +469,14 @@ export function usePicbedWorkspace() {
   onMounted(() => {
     document.addEventListener('pointerdown', handleGlobalPointerDown);
     void loadWorkspaceData()
-      .then(() => {
+      .then(async () => {
+        await workspaceStorage.hydrate([
+          CONVERT_WORKSPACE_STORAGE_KEY,
+          LOCAL_UPLOAD_WORKSPACE_STORAGE_KEY,
+          DOWNLOAD_WORKSPACE_STORAGE_KEY,
+          TASK_SESSIONS_STORAGE_KEY,
+        ]);
+        restoreTaskSessions();
         const restoredConvert = restoreConvertWorkspace();
         const restoredLocal = restoreLocalUploadWorkspace();
         const restoredDownload = restoreDownloadWorkspace();

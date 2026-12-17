@@ -6,3 +6,4 @@ pub mod github_sync;
 pub mod sync;
 pub mod update;
 pub mod window;
+pub mod workspace;

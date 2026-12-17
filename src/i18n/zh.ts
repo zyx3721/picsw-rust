@@ -532,7 +532,7 @@ export const zh = {
   'msg.convert.replaceFailed': '替换原文档失败',
   'msg.convert.downloadDonePartial': '已保存 {saved} 个文档，{failed} 个写入失败',
   'msg.convert.downloadFailed': '写入转换结果失败',
-  'msg.convert.queueTooLarge': '队列内容较大，重启后可能无法完整恢复，请及时下载或替换结果',
+  'msg.workspace.saveFailed': '队列数据保存失败，请检查磁盘空间后重试',
 
   'msg.local.statusReady': '待匹配',
   'msg.local.statusMatched': '已匹配',

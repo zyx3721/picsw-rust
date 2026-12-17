@@ -80,7 +80,8 @@ Your documents, conversion history and image-host credentials stay on your own d
   - The task progress window shows three image counters (processed / deduplicated / total), each with a centered tooltip; batch conversion, local upload and image download share this format.
   - Task progress dialog and bottom-right task list titles/details update live when switching between Chinese and English; the dialog is 680px wide so the four stat cards stay on one row, and task list titles use a 14px font size.
   - Task windows can be minimized with the bottom-left button into a bubble that stays in the bottom-right corner; when there are no tasks, clicking it shows an empty state. The badge shows the number of active tasks, and clicking a task restores its window; finished tasks stay in the list for review and can be cleared in one action.
-  - The task window list is saved in WebView local storage so finished task records survive an app restart; running and interrupted tasks follow the existing task restore flow.
+  - The task window list and task windows restored from that list are stored in SQLite `workspace_states` / `workspace_state_chunks`, so finished task records survive an app restart; running and interrupted tasks follow the existing task restore flow.
+  - Queue state for batch conversion, local upload and image download plus the task window list is stored in SQLite `workspace_states` / `workspace_state_chunks` in 4MB chunks, free of WebView local-storage and single SQLite value limits with no business-level queue size cap; legacy localStorage data is migrated automatically on first launch and then cleared.
 - **Filename formatting** — Object paths support `{y}`, `{m}`, `{d}`, `{doc}`, `{hash}`, `{random}`, `{rand:N}`, `{timestamp}` and more, for date folders, document folders, content hashes or custom templates.
 - **Host configuration** — Add, edit, copy, delete and test host configurations, with a default host; copying fills the form with the saved values and names it "original - Copy", and saving creates a new config; secrets are stored encrypted and masked in the UI.
 - **Conversion history** — Records source/target hosts, status and image counts for every conversion, with success / partially done / failed / skipped status filters, batch deletion, search and time-range filters, one-click filter clearing, plus per-image replacement details.
@@ -262,7 +263,7 @@ Everything stays in the data folder next to the executable, ready to back up
 ```
 
 - **All data is local**
-  - Configurations, tasks and history live in the `data` folder next to the executable (`<app folder>\data\picbed.db` on Windows, identical for installer and portable builds); no business data is ever uploaded.
+  - Configurations, queue state, tasks and history live in the `data` folder next to the executable (`<app folder>\data\picbed.db` on Windows, identical for installer and portable builds); no business data is ever uploaded.
   - When upgrading from an older version, existing data in `%APPDATA%\com.picsw.desktop` is migrated into `data` on first launch and the old folder is removed.
 - **Encrypted secrets** — Image-host tokens/secret keys are stored encrypted and masked when displayed.
 - **Zero-knowledge cloud sync**
