@@ -831,7 +831,7 @@ export function useWorkspaceConvert({
     for (let index = 0; index < max; index += 1) {
       if ((before[index] || '') !== (after[index] || '')) rows.push({ line: index + 1, before: before[index] || '', after: after[index] || '' });
     }
-    return rows.slice(0, 20);
+    return rows;
   }
   return {
     convertForm,

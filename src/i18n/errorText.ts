@@ -141,7 +141,6 @@ const RULES: TranslationRule[] = [
   { pattern: /^请填写(.+)$/, replacement: 'Please fill in $1' },
   { pattern: /^请先选择目标图床配置$/, replacement: 'Select a target picbed config first' },
   { pattern: /^请至少上传一个 Markdown 文件$/, replacement: 'Upload at least one Markdown file' },
-  { pattern: /^转换内容总大小不能超过 32MB$/, replacement: 'The total converted content must not exceed 32 MB' },
   { pattern: /^转换任务载荷生成失败$/, replacement: 'Failed to build the conversion task payload' },
   { pattern: /^创建转换任务失败$/, replacement: 'Failed to create the conversion task' },
   { pattern: /^转换任务入队失败$/, replacement: 'Failed to enqueue the conversion task' },

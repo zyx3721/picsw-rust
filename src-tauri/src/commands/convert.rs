@@ -9,7 +9,6 @@ use crate::task_queue::{self, safe_local_task_name};
 use crate::AppState;
 
 const MAX_LOCAL_BATCH_BYTES: usize = 256 << 20;
-const MAX_CONVERT_BYTES: usize = 32 << 20;
 
 #[derive(Debug, Deserialize)]
 pub struct CreateConvertTaskRequest {
@@ -65,10 +64,6 @@ pub async fn create_convert_task(state: State<'_, AppState>, req: CreateConvertT
     });
     if files.is_empty() {
         return Err("请至少上传一个 Markdown 文件".to_string());
-    }
-    let total_bytes: usize = files.iter().map(|file| file.content.len()).sum();
-    if total_bytes > MAX_CONVERT_BYTES {
-        return Err("转换内容总大小不能超过 32MB".to_string());
     }
     for (index, file) in files.iter_mut().enumerate() {
         if file.target_config_id == 0 {
@@ -215,7 +210,7 @@ pub async fn create_local_convert_task(
 pub fn list_convert_tasks(state: State<AppState>) -> Result<Value, String> {
     let conn = lock_db(&state)?;
     let mut stmt = conn
-        .prepare("SELECT id FROM conversion_tasks ORDER BY created_at DESC LIMIT 50")
+        .prepare("SELECT id FROM conversion_tasks ORDER BY created_at DESC")
         .map_err(|e| e.to_string())?;
     let rows = stmt.query_map([], |row| row.get::<_, i64>(0)).map_err(|e| e.to_string())?;
     let ids: Vec<i64> = rows.filter_map(|row| row.ok()).collect();
@@ -344,7 +339,7 @@ pub fn cancel_convert_task(app: tauri::AppHandle, state: State<AppState>, id: i6
 pub fn list_records(state: State<AppState>) -> Result<Value, String> {
     let conn = lock_db(&state)?;
     let mut stmt = conn
-        .prepare("SELECT id FROM conversion_records ORDER BY created_at DESC LIMIT 50")
+        .prepare("SELECT id FROM conversion_records ORDER BY created_at DESC")
         .map_err(|e| e.to_string())?;
     let rows = stmt.query_map([], |row| row.get::<_, i64>(0)).map_err(|e| e.to_string())?;
     let ids: Vec<i64> = rows.filter_map(|row| row.ok()).collect();
