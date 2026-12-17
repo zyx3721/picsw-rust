@@ -14,8 +14,10 @@ export function normalizeProxyURL(value: string) {
 
 export function withGithubProxy(content: string, proxyURL: string) {
   const normalizedProxy = normalizeProxyURL(proxyURL);
-  return content.replace(/(https?:\/\/(?:[^\s)"']*githubusercontent\.com|[^\s)"']*github\.com)[^\s)"']*)/gi, url => {
-    if (url.startsWith(normalizedProxy)) return url;
-    return normalizedProxy + url;
+  const imagePattern = /!\[([^\]]*)\]\(([^\s)]+)(?:\s+"[^"]*")?\)|<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+  return content.replace(imagePattern, (raw, _alt: string, markdownURL?: string, htmlURL?: string) => {
+    const url = markdownURL || htmlURL || '';
+    if (!url || !isGithubImageURL(url) || url.startsWith(normalizedProxy)) return raw;
+    return raw.replace(url, normalizedProxy + url);
   });
 }
