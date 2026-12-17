@@ -52,6 +52,7 @@ Your documents, conversion history and image-host credentials stay on your own d
   - Upload Markdown documents to detect image URLs and their hosts, pick a target host, and batch-convert in one click to generate new documents for download.
   - A new "Choose Folder" entry imports `.md` files from the current folder only or recursively from subfolders, with no limit on the number of documents.
   - Importing the same path again is skipped; documents with the same filename in different subfolders are kept and show their relative paths; queue items can be removed one by one or cleared all at once, and the queue cannot be edited while a task is running.
+  - A filename search box sits to the left of "Clear All" above the queue, with real-time matching, highlighting and positioning; switch matches with the arrow buttons or keyboard arrow keys, and clearing the search returns the queue to the top.
   - After conversion you can preview or download documents individually, or use "Download All Results" to export them with their relative folder structure.
   - Documents imported from a folder have an "Open File Location" button that reveals the original file in the system file manager.
   - "Replace All" below it writes the converted results back to documents imported from a folder; files added by file picker, drag-and-drop or paste have no source path and are skipped with a notice.
@@ -365,6 +366,7 @@ picsw-rust/
 | v2.1.1 | 2026-12-17 | [verchanglog/v2.1.1.md](verchanglog/v2.1.1.md) |
 | v2.1.2 | 2026-12-17 | [verchanglog/v2.1.2.md](verchanglog/v2.1.2.md) |
 | v2.1.3 | 2026-12-17 | [verchanglog/v2.1.3.md](verchanglog/v2.1.3.md) |
+| v2.2.0 | 2026-12-18 | [verchanglog/v2.2.0.md](verchanglog/v2.2.0.md) |
 
 Build artifacts and release notes for each version are available on the [GitHub Releases](https://github.com/zyx3721/picsw-rust/releases) page.
 
