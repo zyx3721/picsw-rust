@@ -93,7 +93,7 @@ pub async fn create_convert_task(state: State<'_, AppState>, req: CreateConvertT
     if let Err(err) = task_queue::enqueue(&state, task_id).await {
         let _ = lock_db(&state).map(|conn| {
             conn.execute(
-                "UPDATE conversion_tasks SET status = 'failed', message = '转换任务入队失败', error = ?2, ended_at = ?3, updated_at = ?4 WHERE id = ?1",
+                "UPDATE conversion_tasks SET status = 'failed', message = '转换任务入队失败', error = ?2, ended_at = ?3, updated_at = ?4, payload = '' WHERE id = ?1",
                 rusqlite::params![task_id, err, now_string(), now_string()],
             )
         });
@@ -380,13 +380,53 @@ pub fn delete_records(state: State<AppState>, req: DeleteRecordsRequest) -> Resu
     if deleted == 0 {
         return Err("请选择要删除的历史记录".to_string());
     }
+    crate::db::reclaim_space(&conn).map_err(|_| "删除转换记录失败".to_string())?;
     Ok(json!({ "message": format!("已删除 {} 条转换记录", deleted) }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CleanupTasksRequest {
+    #[serde(default)]
+    pub ids: Vec<i64>,
+}
+
+/// 清理已结束的任务记录并回收数据库空间
+#[tauri::command]
+pub fn cleanup_convert_tasks(state: State<AppState>, req: Option<CleanupTasksRequest>) -> Result<Value, String> {
+    let mut seen = std::collections::HashSet::new();
+    let ids: Vec<i64> = req
+        .map(|req| req.ids)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|id| *id > 0 && seen.insert(*id))
+        .collect();
+    let conn = lock_db(&state)?;
+    let deleted = cleanup_terminal_tasks(&conn, &ids).map_err(|_| "清理任务记录失败".to_string())?;
+    crate::db::reclaim_space(&conn).map_err(|_| "清理任务记录失败".to_string())?;
+    Ok(json!({ "deleted": deleted }))
+}
+
+fn cleanup_terminal_tasks(conn: &rusqlite::Connection, ids: &[i64]) -> rusqlite::Result<usize> {
+    if ids.is_empty() {
+        return conn.execute(
+            "DELETE FROM conversion_tasks WHERE status IN ('success', 'failed', 'cancelled')",
+            [],
+        );
+    }
+    let placeholders = ids.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
+    let params: Vec<&dyn rusqlite::ToSql> = ids.iter().map(|id| id as &dyn rusqlite::ToSql).collect();
+    conn.execute(
+        &format!(
+            "DELETE FROM conversion_tasks WHERE id IN ({placeholders}) AND status IN ('success', 'failed', 'cancelled')"
+        ),
+        params.as_slice(),
+    )
 }
 
 fn fail_task(state: &State<'_, AppState>, task_id: i64, message: &str, error: &str) {
     let _ = lock_db(state).map(|conn| {
         conn.execute(
-            "UPDATE conversion_tasks SET status = 'failed', message = ?2, error = ?3, ended_at = ?4, updated_at = ?5 WHERE id = ?1",
+            "UPDATE conversion_tasks SET status = 'failed', message = ?2, error = ?3, ended_at = ?4, updated_at = ?5, payload = '' WHERE id = ?1",
             rusqlite::params![task_id, message, error, now_string(), now_string()],
         )
     });
@@ -497,7 +537,41 @@ fn store_local_task_files(task_dir: &std::path::Path, images: &[LocalImageUpload
 
 #[cfg(test)]
 mod tests {
-    use super::{document_image_total, document_name_key};
+    use super::{cleanup_terminal_tasks, document_image_total, document_name_key};
+    use rusqlite::Connection;
+
+    fn test_connection() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE conversion_tasks (id INTEGER PRIMARY KEY, status TEXT NOT NULL);
+             INSERT INTO conversion_tasks (id, status) VALUES (1, 'success'), (2, 'failed'), (3, 'cancelled'), (4, 'interrupted'), (5, 'running'), (6, 'queued');",
+        )
+        .unwrap();
+        conn
+    }
+
+    fn remaining_ids(conn: &Connection) -> Vec<i64> {
+        conn.prepare("SELECT id FROM conversion_tasks ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .filter_map(|row| row.ok())
+            .collect()
+    }
+
+    #[test]
+    fn cleanup_removes_only_terminal_tasks() {
+        let conn = test_connection();
+        assert_eq!(cleanup_terminal_tasks(&conn, &[]).unwrap(), 3);
+        assert_eq!(remaining_ids(&conn), vec![4, 5, 6]);
+    }
+
+    #[test]
+    fn cleanup_by_ids_skips_active_tasks() {
+        let conn = test_connection();
+        assert_eq!(cleanup_terminal_tasks(&conn, &[2, 4, 5]).unwrap(), 1);
+        assert_eq!(remaining_ids(&conn), vec![1, 3, 4, 5, 6]);
+    }
 
     #[test]
     fn counts_unique_image_urls_only() {

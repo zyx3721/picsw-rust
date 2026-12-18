@@ -132,6 +132,8 @@ export function createWorkspaceRequest() {
           return await invoke<T>('sync_delete_sync_password', { backend: body.backend || '' });
         case 'DELETE /api/convert/records':
           return await invoke<T>('delete_records', { req: body });
+        case 'POST /api/convert/tasks/cleanup':
+          return await invoke<T>('cleanup_convert_tasks', { req: { ids: Array.isArray(body.ids) ? body.ids : [] } });
         case 'POST /api/convert/analyze':
           return await invoke<T>('analyze_markdown', { req: body });
         case 'POST /api/convert/tasks':

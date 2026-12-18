@@ -107,7 +107,7 @@ pub async fn create_download_task(state: State<'_, AppState>, req: CreateDownloa
     if let Err(err) = task_queue::enqueue(&state, task_id).await {
         let _ = lock_db(&state).map(|conn| {
             conn.execute(
-                "UPDATE conversion_tasks SET status = 'failed', message = '下载任务入队失败', error = ?2, ended_at = ?3, updated_at = ?4 WHERE id = ?1",
+                "UPDATE conversion_tasks SET status = 'failed', message = '下载任务入队失败', error = ?2, ended_at = ?3, updated_at = ?4, payload = '' WHERE id = ?1",
                 rusqlite::params![task_id, err, now_string(), now_string()],
             )
         });

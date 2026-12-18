@@ -156,6 +156,12 @@ function applyUpdate(state: TaskProgressState, input: UpdateTaskInput) {
   if (input.status !== undefined) state.status = input.status;
 }
 
+function terminalTaskId(session: TaskProgressSession) {
+  if (session.state.taskId <= 0) return 0;
+  const status = session.state.status;
+  return status === 'success' || status === 'failed' || status === 'cancelled' ? session.state.taskId : 0;
+}
+
 export function useTaskProgress(storage: WorkspaceStorage) {
   const taskProgress = reactive<TaskProgressState>(emptyTaskState());
   const taskSessions = reactive<Record<string, TaskProgressSession>>({});
@@ -339,7 +345,8 @@ export function useTaskProgress(storage: WorkspaceStorage) {
 
   function dismissTaskProgress(sessionId: string) {
     const session = taskSessions[sessionId];
-    if (!session || session.state.status === 'running') return;
+    if (!session || session.state.status === 'running') return [];
+    const removedTaskId = terminalTaskId(session);
     delete taskSessions[sessionId];
     if (session.state.taskId > 0 && sessionTaskIds.get(session.state.taskId) === sessionId) {
       sessionTaskIds.delete(session.state.taskId);
@@ -349,14 +356,18 @@ export function useTaskProgress(storage: WorkspaceStorage) {
       Object.assign(taskProgress, emptyTaskState());
     }
     persistTaskSessions();
+    return removedTaskId > 0 ? [removedTaskId] : [];
   }
 
   function clearFinishedTaskProgress() {
+    const removedTaskIds: number[] = [];
     let changed = false;
     for (const [sessionId, session] of Object.entries(taskSessions)) {
       if (session.state.status === 'running' || session.state.status === 'interrupted') continue;
+      const taskId = terminalTaskId(session);
       delete taskSessions[sessionId];
       changed = true;
+      if (taskId > 0) removedTaskIds.push(taskId);
       if (session.state.taskId > 0 && sessionTaskIds.get(session.state.taskId) === sessionId) {
         sessionTaskIds.delete(session.state.taskId);
       }
@@ -366,13 +377,20 @@ export function useTaskProgress(storage: WorkspaceStorage) {
       }
     }
     if (changed) persistTaskSessions();
+    return removedTaskIds;
   }
 
   function closeTaskProgress() {
-    if (!taskProgress.open || !taskProgress.closable) return;
+    if (!taskProgress.open || !taskProgress.closable) return [];
     const sessionId = activeSessionId.value;
+    const removedTaskIds: number[] = [];
     if (sessionId) {
       const taskId = taskProgress.taskId;
+      const session = taskSessions[sessionId];
+      if (session) {
+        const terminalId = terminalTaskId(session);
+        if (terminalId > 0) removedTaskIds.push(terminalId);
+      }
       delete taskSessions[sessionId];
       if (taskId > 0 && sessionTaskIds.get(taskId) === sessionId) {
         sessionTaskIds.delete(taskId);
@@ -381,6 +399,7 @@ export function useTaskProgress(storage: WorkspaceStorage) {
     activeSessionId.value = '';
     Object.assign(taskProgress, emptyTaskState());
     persistTaskSessions();
+    return removedTaskIds;
   }
 
   return {

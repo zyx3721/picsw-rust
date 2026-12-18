@@ -32,9 +32,9 @@ export function usePicbedWorkspace() {
     finishTaskProgress,
     minimizeTaskProgress,
     openTaskProgress,
-    dismissTaskProgress,
-    clearFinishedTaskProgress,
-    closeTaskProgress,
+    dismissTaskProgress: dismissTaskProgressState,
+    clearFinishedTaskProgress: clearFinishedTaskProgressState,
+    closeTaskProgress: closeTaskProgressState,
     restoreTaskSessions,
   } = useTaskProgress(workspaceStorage);
 
@@ -429,6 +429,23 @@ export function usePicbedWorkspace() {
     } finally {
       loading.value = false;
     }
+  }
+  function cleanupTaskRecords(clearAll: boolean, ids: number[] = []) {
+    if (!clearAll && ids.length === 0) return;
+    const body = clearAll ? {} : { ids };
+    request('/api/convert/tasks/cleanup', { method: 'POST', body: JSON.stringify(body) }).catch(err => {
+      showError(err instanceof Error ? err.message : t('msg.requestFailed'));
+    });
+  }
+  function dismissTaskProgress(sessionId: string) {
+    cleanupTaskRecords(false, dismissTaskProgressState(sessionId));
+  }
+  function clearFinishedTaskProgress() {
+    clearFinishedTaskProgressState();
+    cleanupTaskRecords(true);
+  }
+  function closeTaskProgress() {
+    cleanupTaskRecords(false, closeTaskProgressState());
   }
   async function resumeTaskProgress() {
     const taskId = taskProgress.taskId;

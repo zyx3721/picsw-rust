@@ -161,6 +161,7 @@ const RULES: TranslationRule[] = [
   { pattern: /^转换记录不存在$/, replacement: 'Conversion record not found' },
   { pattern: /^请选择要删除的历史记录$/, replacement: 'Select the history records to delete' },
   { pattern: /^删除转换记录失败$/, replacement: 'Failed to delete conversion records' },
+  { pattern: /^清理任务记录失败$/, replacement: 'Failed to clean up task records' },
   { pattern: /^本地图片 (.+) 解码失败$/, replacement: 'Failed to decode local image $1' },
   { pattern: /^请选择图片目录$/, replacement: 'Choose an image folder' },
   { pattern: /^图片目录不存在，请重新选择$/, replacement: 'The image folder does not exist; choose it again' },

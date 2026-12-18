@@ -1,6 +1,8 @@
 use rusqlite::Connection;
 use std::path::Path;
 
+const JOURNAL_SIZE_LIMIT_BYTES: i64 = 16 * 1024 * 1024;
+
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS picbed_configs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -99,16 +101,53 @@ CREATE TABLE IF NOT EXISTS workspace_state_chunks (
 );
 "#;
 
+/// 初始化数据库连接、建表并迁移历史数据
 pub fn init_db(data_dir: &Path) -> Result<Connection, String> {
     std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
     let conn = Connection::open(data_dir.join("picbed.db")).map_err(|e| e.to_string())?;
     conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
         .map_err(|e| e.to_string())?;
+    conn.execute_batch(&format!("PRAGMA journal_size_limit = {JOURNAL_SIZE_LIMIT_BYTES};"))
+        .map_err(|e| e.to_string())?;
     conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
     ensure_column(&conn, "conversion_tasks", "partial", "partial INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(&conn, "conversion_tasks", "skipped", "skipped INTEGER NOT NULL DEFAULT 0")?;
     ensure_column(&conn, "conversion_records", "document_index", "document_index INTEGER NOT NULL DEFAULT -1")?;
+    cleanup_finished_tasks(&conn)?;
+    ensure_incremental_vacuum(&conn)?;
+    checkpoint_truncate(&conn)?;
     Ok(conn)
+}
+
+fn cleanup_finished_tasks(conn: &Connection) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM conversion_tasks WHERE status IN ('success', 'failed', 'cancelled')",
+        [],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn ensure_incremental_vacuum(conn: &Connection) -> Result<(), String> {
+    let mode: i64 = conn
+        .query_row("PRAGMA auto_vacuum", [], |row| row.get(0))
+        .map_err(|e| e.to_string())?;
+    if mode == 2 {
+        reclaim_space(conn)?;
+        return Ok(());
+    }
+    conn.execute_batch("PRAGMA auto_vacuum = INCREMENTAL; VACUUM;")
+        .map_err(|e| e.to_string())
+}
+
+/// 回收 SQLite 空闲页，缩小数据库文件
+pub fn reclaim_space(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch("PRAGMA incremental_vacuum;").map_err(|e| e.to_string())
+}
+
+/// 截断 WAL 日志文件，避免大 WAL 文件长期残留
+pub fn checkpoint_truncate(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(|e| e.to_string())
 }
 
 fn ensure_column(conn: &Connection, table: &str, column: &str, definition: &str) -> Result<(), String> {
@@ -124,4 +163,48 @@ fn ensure_column(conn: &Connection, table: &str, column: &str, definition: &str)
     }
     conn.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {definition}"))
         .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("picsw-db-test-{}-{}", name, std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn init_enables_incremental_vacuum_and_clears_finished_tasks() {
+        let dir = temp_dir("init");
+        let conn = init_db(&dir).expect("init");
+        let mode: i64 = conn.query_row("PRAGMA auto_vacuum", [], |row| row.get(0)).unwrap();
+        assert_eq!(mode, 2);
+        let limit: i64 = conn.query_row("PRAGMA journal_size_limit", [], |row| row.get(0)).unwrap();
+        assert_eq!(limit, JOURNAL_SIZE_LIMIT_BYTES);
+        conn.execute(
+            "INSERT INTO conversion_tasks (task_type, status, total, message, payload, created_at, updated_at) VALUES ('convert', 'failed', 1, '', 'big payload', 'now', 'now')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO conversion_tasks (task_type, status, total, message, payload, created_at, updated_at) VALUES ('convert', 'interrupted', 1, '', 'keep payload', 'now', 'now')",
+            [],
+        )
+        .unwrap();
+        drop(conn);
+
+        let conn = init_db(&dir).expect("reinit");
+        let failed: i64 = conn
+            .query_row("SELECT COUNT(*) FROM conversion_tasks WHERE status = 'failed'", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(failed, 0);
+        let payload: String = conn
+            .query_row("SELECT payload FROM conversion_tasks WHERE status = 'interrupted'", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(payload, "keep payload");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

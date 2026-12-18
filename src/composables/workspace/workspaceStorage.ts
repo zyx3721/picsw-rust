@@ -112,6 +112,7 @@ export function createWorkspaceStorage(request: WorkspaceRequest, onError: () =>
   }
 
   function set(key: string, value: string) {
+    if (cache.get(key) === value) return;
     cache.set(key, value);
     pending.set(key, { kind: 'save', value });
     runKeyQueue(key);

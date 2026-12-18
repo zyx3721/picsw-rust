@@ -413,7 +413,7 @@ fn mark_task_cancelled(conn: &rusqlite::Connection, task_id: i64) -> rusqlite::R
     let skipped = count_documents(conn, task_id, "skipped");
     let message = format!("任务已取消，成功 {} 个，部分 {} 个，失败 {} 个，跳过 {} 个", success, partial, failed, skipped);
     conn.execute(
-        "UPDATE conversion_tasks SET status = 'cancelled', success = ?2, partial = ?3, failed = ?4, skipped = ?5, message = ?6, error = '', ended_at = ?7, updated_at = ?7 WHERE id = ?1",
+        "UPDATE conversion_tasks SET status = 'cancelled', success = ?2, partial = ?3, failed = ?4, skipped = ?5, message = ?6, error = '', ended_at = ?7, updated_at = ?7, payload = '' WHERE id = ?1",
         rusqlite::params![task_id, success, partial, failed, skipped, message, now],
     )?;
     Ok(())
@@ -423,7 +423,7 @@ fn mark_task_cancelled(conn: &rusqlite::Connection, task_id: i64) -> rusqlite::R
 pub fn cancel_pending_task(app: &AppHandle, conn: &rusqlite::Connection, task_id: i64) -> Result<bool, String> {
     let affected = conn
         .execute(
-            "UPDATE conversion_tasks SET status = 'cancelled', updated_at = ?2 WHERE id = ?1 AND status IN ('queued', 'interrupted')",
+            "UPDATE conversion_tasks SET status = 'cancelled', updated_at = ?2, payload = '' WHERE id = ?1 AND status IN ('queued', 'interrupted')",
             rusqlite::params![task_id, now_string()],
         )
         .map_err(|_| "取消任务失败".to_string())?;
@@ -482,7 +482,7 @@ fn finalize_task_status(
 ) -> rusqlite::Result<()> {
     let now = now_string();
     conn.execute(
-        "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, skipped = ?6, message = ?7, error = ?8, ended_at = ?9, updated_at = ?9 WHERE id = ?1",
+        "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, skipped = ?6, message = ?7, error = ?8, ended_at = ?9, updated_at = ?9, payload = '' WHERE id = ?1",
         rusqlite::params![task_id, status, success, partial, failed, skipped, message, error, now],
     )?;
     Ok(())
@@ -944,7 +944,7 @@ async fn run_download_task(
     };
     let _ = with_db(app, |conn| {
         conn.execute(
-            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, message = ?6, error = '', ended_at = ?7, updated_at = ?8 WHERE id = ?1",
+            "UPDATE conversion_tasks SET status = ?2, success = ?3, partial = ?4, failed = ?5, message = ?6, error = '', ended_at = ?7, updated_at = ?8, payload = '' WHERE id = ?1",
             rusqlite::params![task_id, status, success, partial, failed, message, now_string(), now_string()],
         )
     });
@@ -1041,7 +1041,7 @@ fn validate_local_manifest(manifest: &LocalBatchManifest) -> Result<(), String> 
 fn fail_task(app: &AppHandle, task_id: i64, message: &str, error: &str) {
     let _ = with_db(app, |conn| {
         conn.execute(
-            "UPDATE conversion_tasks SET status = 'failed', message = ?2, error = ?3, ended_at = ?4, updated_at = ?5 WHERE id = ?1",
+            "UPDATE conversion_tasks SET status = 'failed', message = ?2, error = ?3, ended_at = ?4, updated_at = ?5, payload = '' WHERE id = ?1",
             rusqlite::params![task_id, message, error, now_string(), now_string()],
         )
     });
@@ -1127,6 +1127,7 @@ mod tests {
                 skipped INTEGER NOT NULL DEFAULT 0,
                 message TEXT NOT NULL,
                 error TEXT NOT NULL,
+                payload TEXT NOT NULL DEFAULT '',
                 ended_at TEXT,
                 updated_at TEXT NOT NULL
             );
@@ -1212,6 +1213,20 @@ mod tests {
         assert_eq!(message, "转换完成");
         assert_eq!(error, "");
         assert!(ended_at.is_some());
+    }
+
+    #[test]
+    fn clears_payload_when_task_reaches_terminal_status() {
+        let conn = test_connection();
+        insert_task(&conn, 1, "running", 1, 0, 0);
+        conn.execute("UPDATE conversion_tasks SET payload = 'big payload' WHERE id = 1", []).unwrap();
+
+        finalize_task_status(&conn, 1, "failed", 0, 0, 1, 0, "转换失败", "err").unwrap();
+
+        let payload: String = conn
+            .query_row("SELECT payload FROM conversion_tasks WHERE id = 1", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(payload, "");
     }
 
     #[test]

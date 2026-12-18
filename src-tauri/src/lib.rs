@@ -84,7 +84,17 @@ fn show_close_confirm(window: &tauri::WebviewWindow) {
 
 pub(crate) fn exit_app_with_interrupt(app: &tauri::AppHandle) {
     task_queue::interrupt_running_tasks(app);
+    checkpoint_database(app);
     app.exit(0);
+}
+
+/// 退出前截断 WAL 日志，避免大 WAL 文件残留
+pub(crate) fn checkpoint_database(app: &tauri::AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(conn) = state.db.lock() {
+            let _ = db::checkpoint_truncate(&conn);
+        }
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -163,6 +173,7 @@ pub fn run() {
             commands::convert::list_records,
             commands::convert::get_record,
             commands::convert::delete_records,
+            commands::convert::cleanup_convert_tasks,
             commands::files::write_text_file,
             commands::files::scan_image_directory,
             commands::files::scan_markdown_directory,
@@ -194,6 +205,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
             task_queue::interrupt_running_tasks(app_handle);
+            checkpoint_database(app_handle);
         }
     });
 }

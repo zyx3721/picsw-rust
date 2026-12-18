@@ -87,21 +87,64 @@ fn save_value(conn: &mut Connection, key: &str, value: &str) -> Result<(), Strin
     let key = validate_workspace_key(key)?;
     let chunks = split_chunks(value);
     let tx = conn.transaction().map_err(|_| "保存队列数据失败".to_string())?;
-    tx.execute("DELETE FROM workspace_state_chunks WHERE key = ?1", [key])
+    let chunk_count: Option<i64> = tx
+        .query_row(
+            "SELECT chunk_count FROM workspace_states WHERE key = ?1",
+            [key],
+            |row| row.get(0),
+        )
+        .optional()
         .map_err(|_| "保存队列数据失败".to_string())?;
+    let existing: Vec<String> = {
+        let mut stmt = tx
+            .prepare("SELECT value FROM workspace_state_chunks WHERE key = ?1 ORDER BY chunk_index ASC")
+            .map_err(|_| "保存队列数据失败".to_string())?;
+        let rows = stmt
+            .query_map([key], |row| row.get::<_, String>(0))
+            .map_err(|_| "保存队列数据失败".to_string())?;
+        let mut values = Vec::new();
+        for row in rows {
+            values.push(row.map_err(|_| "保存队列数据失败".to_string())?);
+        }
+        values
+    };
+    let unchanged = chunk_count == Some(chunks.len() as i64)
+        && existing.len() == chunks.len()
+        && existing.iter().zip(chunks.iter()).all(|(old, new)| old == new);
+    if unchanged {
+        return Ok(());
+    }
+    for (index, chunk) in chunks.iter().enumerate() {
+        if existing.get(index).map(|value| value.as_str()) == Some(*chunk) {
+            continue;
+        }
+        if index < existing.len() {
+            tx.execute(
+                "UPDATE workspace_state_chunks SET value = ?3 WHERE key = ?1 AND chunk_index = ?2",
+                rusqlite::params![key, index as i64, chunk],
+            )
+            .map_err(|_| "保存队列数据失败".to_string())?;
+        } else {
+            tx.execute(
+                "INSERT INTO workspace_state_chunks (key, chunk_index, value) VALUES (?1, ?2, ?3)",
+                rusqlite::params![key, index as i64, chunk],
+            )
+            .map_err(|_| "保存队列数据失败".to_string())?;
+        }
+    }
+    if chunks.len() < existing.len() {
+        tx.execute(
+            "DELETE FROM workspace_state_chunks WHERE key = ?1 AND chunk_index >= ?2",
+            rusqlite::params![key, chunks.len() as i64],
+        )
+        .map_err(|_| "保存队列数据失败".to_string())?;
+    }
     tx.execute(
         "INSERT INTO workspace_states (key, chunk_count, updated_at) VALUES (?1, ?2, ?3)
          ON CONFLICT(key) DO UPDATE SET chunk_count = excluded.chunk_count, updated_at = excluded.updated_at",
         rusqlite::params![key, chunks.len() as i64, now_string()],
     )
     .map_err(|_| "保存队列数据失败".to_string())?;
-    for (index, chunk) in chunks.iter().enumerate() {
-        tx.execute(
-            "INSERT INTO workspace_state_chunks (key, chunk_index, value) VALUES (?1, ?2, ?3)",
-            rusqlite::params![key, index as i64, chunk],
-        )
-        .map_err(|_| "保存队列数据失败".to_string())?;
-    }
     tx.commit().map_err(|_| "保存队列数据失败".to_string())
 }
 
@@ -112,7 +155,8 @@ fn delete_value(conn: &mut Connection, key: &str) -> Result<(), String> {
         .map_err(|_| "清除队列数据失败".to_string())?;
     tx.execute("DELETE FROM workspace_states WHERE key = ?1", [key])
         .map_err(|_| "清除队列数据失败".to_string())?;
-    tx.commit().map_err(|_| "清除队列数据失败".to_string())
+    tx.commit().map_err(|_| "清除队列数据失败".to_string())?;
+    crate::db::reclaim_space(conn).map_err(|_| "清除队列数据失败".to_string())
 }
 
 /// 读取队列等工作区状态快照
@@ -226,5 +270,31 @@ mod tests {
         assert!(chunk_count(&conn, "picbed_local_upload_workspace") > 1);
         let loaded = load_value(&conn, "picbed_local_upload_workspace").unwrap().expect("payload");
         assert_eq!(loaded, value);
+    }
+
+    #[test]
+    fn skips_identical_saves_and_rewrites_only_changed_chunks() {
+        let mut conn = test_connection();
+        let prefix = "a".repeat(WORKSPACE_CHUNK_BYTES);
+        let first = format!("{prefix}b");
+        save_value(&mut conn, "picbed_convert_workspace", &first).unwrap();
+        let before: i64 = conn
+            .query_row("SELECT total_changes()", [], |row| row.get(0))
+            .unwrap();
+        save_value(&mut conn, "picbed_convert_workspace", &first).unwrap();
+        let unchanged: i64 = conn
+            .query_row("SELECT total_changes()", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(unchanged, before);
+        let second = format!("{prefix}c");
+        save_value(&mut conn, "picbed_convert_workspace", &second).unwrap();
+        let after: i64 = conn
+            .query_row("SELECT total_changes()", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(after - before, 2);
+        assert_eq!(
+            load_value(&conn, "picbed_convert_workspace").unwrap().as_deref(),
+            Some(second.as_str())
+        );
     }
 }
